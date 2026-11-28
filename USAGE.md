@@ -146,8 +146,10 @@ the server stops (`systemctl stop`, a reboot) it waits up to 5 minutes for runni
 it is killed in the middle of one, it finishes the operation when it starts again, with the
 options it was given (`--delete-volumes`, `--strategy`, `--timeout`, `--keep-history`): an install,
 upgrade or rollback deploys its revision again (steps already done are skipped, no new revision),
-an uninstall or a volume restore runs again, and other operations (a volume backup, a repair) are aborted. `karga events` shows the interrupted operation as `aborted` and
-the one that finished it as `resume`.
+an uninstall or a volume restore runs again, and other operations (a volume backup, a repair) are
+aborted. The workloads an aborted backup had stopped start again, in `dependsOn` order, also on a
+paused release. `karga events` shows the interrupted operation as `aborted` and the one that
+finished it as `resume`.
 
 ### Development server
 
