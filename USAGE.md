@@ -1515,8 +1515,10 @@ A new package version (a new `version` in `Package.yaml`) is upgraded the same w
   `karga rollback`. The `replace` strategy avoids this where it applies (section 7).
 - TLS certificates come from Secrets: you get and renew them yourself (renew by upgrading with the
   new one); there is no ACME.
-- A `writeOnly` value is recognized as itself and as its base64: one a template transforms (`upper`,
-  `quote`, `toJson`, a hash) is neither refused outside a Secret nor redacted.
+- A `writeOnly` value is recognized as itself, as its base64 (padded or not, either alphabet) and
+  escaped as `quote` and `toJson` write it: one a template transforms otherwise (`upper`, a hash,
+  `b64enc` of text around it) is neither refused outside a Secret nor redacted. Values shorter than
+  four characters are not looked for.
 - A request takes at most 1000 `--set`, 100 `-f` files of 4 MiB each, 10000 events and 100000 log
   lines per container (`--tail`).
 
