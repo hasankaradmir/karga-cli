@@ -22,7 +22,15 @@ const (
 	ExitConflict    = 5 // another operation holds the release, or it exists already
 	ExitUnhealthy   = 6 // karga status: the release is not deployed and healthy
 	ExitDetached    = 7 // karga stopped waiting (Ctrl-C); the operation goes on in karga-server
+	// ExitExec is karga exec's own failure (karga-server unavailable, no such workload): the
+	// command's codes, 1 to 7 too, are its own, so karga's are kept apart, as docker run does.
+	ExitExec = 125
 )
+
+// execFailed is a karga exec that did not run the command (ExitExec).
+type execFailed struct{ error }
+
+func (e execFailed) Unwrap() error { return e.error }
 
 // ExitCodeError makes karga exit with Code without printing anything: the command said what it
 // had to (a report, or the exec'd command's own output).
@@ -44,6 +52,8 @@ func ExitCode(err error) int {
 		return 0
 	case errors.As(err, &exit):
 		return exit.Code
+	case errors.As(err, new(execFailed)):
+		return ExitExec
 	case errors.As(err, &usage), errors.Is(err, api.ErrInvalid): // the server refused the request as given
 		return ExitUsage
 	case errors.Is(err, api.ErrDetached):
@@ -70,8 +80,11 @@ func Hint(err error) string {
 	if errors.As(err, &applied) {
 		return ""
 	}
-	if errors.Is(err, api.ErrDetached) {
+	switch {
+	case errors.Is(err, api.ErrDetached):
 		return "karga events <release> -f follows it; karga status <release> shows where it got"
+	case errors.Is(err, api.ErrDisconnected):
+		return "a change karga-server was making goes on, or resumes when it starts again: karga events <release> -f follows it"
 	}
 	return ""
 }

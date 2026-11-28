@@ -981,7 +981,8 @@ the client says the user agreed, so no client skips the question.
 | 5 | Another operation holds the release, or it exists already |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
 | 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause`, `resume`, `gateway set access-log` and `gateway listener add`/`set`: karga-server may have applied the change, and the message says how to check |
-| other | `karga exec`: the command's own exit code |
+| 125 | `karga exec` could not run the command (karga-server unavailable, no such release or workload); wrong arguments are still 2 |
+| other | `karga exec`: the command's own exit code, 1 to 7 included (up to 255) |
 
 ### Common errors
 

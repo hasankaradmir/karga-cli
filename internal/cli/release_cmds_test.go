@@ -792,21 +792,44 @@ func TestExecShellNeedsATerminal(t *testing.T) {
 	}
 }
 
+// karga exec exits with the command's code (at most 255), and 125 when it could not run it: the
+// command's 1 to 7 are its own, not karga's (SC-18).
+func TestExecExitCodes(t *testing.T) {
+	e := newCLIEnv(t)
+	for code, want := range map[int]int{0: 0, 3: 3, 300: 255} {
+		e.f.exitCode = code
+		if _, err := e.run("exec", "r", "web", "--", "true"); ExitCode(err) != want {
+			t.Fatalf("command exit %d: karga exit %d (%v), want %d", code, ExitCode(err), err, want)
+		}
+	}
+	e.f.exitCode, e.f.err = 0, errors.New("no such workload")
+	if _, err := e.run("exec", "r", "web", "--", "true"); ExitCode(err) != ExitExec {
+		t.Fatalf("exec that did not run: exit %d (%v)", ExitCode(err), err)
+	}
+	if _, _, err := run(t, "exec", "r", "web", "--", "true"); ExitCode(err) != ExitExec { // no karga-server
+		t.Fatalf("exec without karga-server: exit %d (%v)", ExitCode(err), err)
+	}
+	if h := Hint(fmt.Errorf("x: %w", api.ErrDisconnected)); !strings.Contains(h, "resumes when it starts again") {
+		t.Fatalf("hint after a disconnect: %q", h)
+	}
+}
+
 // ExitCode maps each kind of failure to the code USAGE documents.
 func TestExitCodeTable(t *testing.T) {
 	for err, want := range map[error]int{
-		nil:                                           0,
-		errors.New("boom"):                            ExitFailure,
-		usageError{errors.New("x")}:                   ExitUsage,
-		fmt.Errorf("x: %w", api.ErrInvalid):           ExitUsage,
-		fmt.Errorf("x: %w", api.ErrNotRunning):        ExitUnavailable,
-		fmt.Errorf("x: %w", api.ErrIncompatible):      ExitUnavailable,
-		fmt.Errorf("x: %w", api.ErrDisconnected):      ExitUnavailable, // a stream that went away
-		fmt.Errorf("x: %w", context.DeadlineExceeded): ExitUnavailable,
-		fmt.Errorf("x: %w", api.ErrNotFound):          ExitNotFound,
-		fmt.Errorf("x: %w", api.ErrConflict):          ExitConflict,
-		&ExitCodeError{Code: ExitUnhealthy}:           ExitUnhealthy,
-		fmt.Errorf("x: %w", api.ErrDetached):          ExitDetached,
+		nil:                                              0,
+		errors.New("boom"):                               ExitFailure,
+		usageError{errors.New("x")}:                      ExitUsage,
+		fmt.Errorf("x: %w", api.ErrInvalid):              ExitUsage,
+		fmt.Errorf("x: %w", api.ErrNotRunning):           ExitUnavailable,
+		fmt.Errorf("x: %w", api.ErrIncompatible):         ExitUnavailable,
+		fmt.Errorf("x: %w", api.ErrDisconnected):         ExitUnavailable, // a stream that went away
+		fmt.Errorf("x: %w", context.DeadlineExceeded):    ExitUnavailable,
+		fmt.Errorf("x: %w", api.ErrNotFound):             ExitNotFound,
+		fmt.Errorf("x: %w", api.ErrConflict):             ExitConflict,
+		&ExitCodeError{Code: ExitUnhealthy}:              ExitUnhealthy,
+		fmt.Errorf("x: %w", api.ErrDetached):             ExitDetached,
+		execFailed{fmt.Errorf("x: %w", api.ErrNotFound)}: ExitExec,
 	} {
 		if got := ExitCode(err); got != want {
 			t.Errorf("%v: %d, want %d", err, got, want)
