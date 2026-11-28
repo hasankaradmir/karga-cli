@@ -17,6 +17,9 @@ func newExecCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "exec <release> <workload> [-- command...]",
 		Short: "Run a command in a workload's container (default: an interactive sh)",
+		Long: "Run a command in a workload's container (default: an interactive sh).\n\n" +
+			"karga exits with the command's exit code; 125 when it could not run the command\n" +
+			"(karga-server unavailable, no such release or workload), 2 for wrong arguments.",
 		Example: "  karga exec shop web -- ls /data\n" +
 			"  karga exec shop db -it -- psql -U app\n" +
 			"  karga exec shop web            # interactive sh",
@@ -66,11 +69,14 @@ func newExecCmd(a *app) *cobra.Command {
 			}
 			s := a.backend()
 			code, err := s.Exec(cmd.Context(), api.ExecRequest{Release: args[0], Workload: args[1], ExecOptions: opts})
+			if err != nil && ExitCode(err) != ExitUsage {
+				return execFailed{err}
+			}
 			if err != nil {
 				return err
 			}
 			if code != 0 {
-				return &ExitCodeError{Code: code}
+				return &ExitCodeError{Code: min(code, 255)} // a process exit status is one byte
 			}
 			return nil
 		},

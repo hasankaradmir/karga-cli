@@ -146,8 +146,10 @@ the server stops (`systemctl stop`, a reboot) it waits up to 5 minutes for runni
 it is killed in the middle of one, it finishes the operation when it starts again, with the
 options it was given (`--delete-volumes`, `--strategy`, `--timeout`, `--keep-history`): an install,
 upgrade or rollback deploys its revision again (steps already done are skipped, no new revision),
-an uninstall or a volume restore runs again, and other operations (a volume backup, a repair) are aborted. `karga events` shows the interrupted operation as `aborted` and
-the one that finished it as `resume`.
+an uninstall or a volume restore runs again, and other operations (a volume backup, a repair) are
+aborted. The workloads an aborted backup had stopped start again, in `dependsOn` order, also on a
+paused release. `karga events` shows the interrupted operation as `aborted` and the one that
+finished it as `resume`.
 
 ### Development server
 
@@ -353,6 +355,11 @@ $ karga install db examples/postgres --set database.password=s3cret-pw
 ...
 ```
 
+When a deployment prunes old revisions (`--history-max`, 10 by default), karga-server removes their
+images that no kept revision of any release uses: a rollback within the history still finds its
+image. Images with `pullPolicy: never` (built on the host) are never removed, and Docker keeps an
+image a container uses.
+
 A tag that does not exist changes nothing:
 
 ```console
@@ -535,6 +542,8 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
 - `edit` opens the document again with the problems on top until it has none; saving it without a
   change gives up and says where your edit is kept.
 - `apply`, `rollback` and `edit` ask before listening beyond loopback or removing a listener (`--yes`).
+- What they apply is tied to the plan they showed: if the settings changed in between (another
+  administrator's change), karga-server refuses it (exit 5); run the command again to see the new plan.
 - If the gateway does not serve the new revision (Envoy cannot bind an address, it does not become
   ready), the revision is dropped and the one before keeps serving:
 
@@ -543,6 +552,8 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   ~ listen: 127.0.0.1 -> 127.0.0.1,10.0.0.9
   Error: ... rejected listener http_10.0.0.9_80: cannot bind '10.0.0.9:80': Cannot assign requested address; the gateway kept revision 4
   ```
+- A revision karga-server had written but the gateway had not routed with yet when it stopped is
+  dropped when it starts again: the one before is in force and the gateway is synced with it.
 - The gateway commands above (`listener add|set|remove`, `set listen|access-log`) apply a revision
   the same way; `karga gateway get` shows the result to keep your document current.
 - With `-o json` or `-o yaml`, `apply`, `rollback` and `edit` write one document: `plan` (what
@@ -977,7 +988,8 @@ the client says the user agreed, so no client skips the question.
 | 5 | Another operation holds the release, or it exists already |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
 | 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause`, `resume`, `gateway set access-log` and `gateway listener add`/`set`: karga-server may have applied the change, and the message says how to check |
-| other | `karga exec`: the command's own exit code |
+| 125 | `karga exec` could not run the command (karga-server unavailable, no such release or workload); wrong arguments are still 2 |
+| other | `karga exec`: the command's own exit code, 1 to 7 included (up to 255) |
 
 ### Common errors
 
@@ -1064,7 +1076,9 @@ What it never does:
     create workload redis: done
   ```
 
-A repair that fails is retried with growing pauses (10 seconds doubling to 5 minutes); so is one
+A repair waits at most one minute for what it recreated and five minutes for each image it pulls:
+the releases are repaired one at a time, and a registry that does not answer must not hold up the
+others. A repair that fails is retried with growing pauses (10 seconds doubling to 5 minutes); so is one
 needed again within 10 minutes (a container that crashes right after each start), which counts as
 failed. After 5 failures in 10 minutes karga-server gives up on it; `karga status` says so and why.
 It tries again once those failures are 10 minutes old. `karga reconcile <release>` repairs now and
@@ -1509,9 +1523,11 @@ A new package version (a new `version` in `Package.yaml`) is upgraded the same w
   `karga rollback`. The `replace` strategy avoids this where it applies (section 7).
 - TLS certificates come from Secrets: you get and renew them yourself (renew by upgrading with the
   new one); there is no ACME.
-- A `writeOnly` value is recognized as itself and as its base64: one a template transforms (`upper`,
-  `quote`, `toJson`, a hash) is neither refused outside a Secret nor redacted.
-- A request takes at most 1000 `--set`, 100 `-f` files of 4 MiB each, 10000 events and 100000 log
-  lines per container (`--tail`).
+- A `writeOnly` value is recognized as itself, as its base64 (padded or not, either alphabet) and
+  escaped as `quote` and `toJson` write it: one a template transforms otherwise (`upper`, a hash,
+  `b64enc` of text around it) is neither refused outside a Secret nor redacted. Values shorter than
+  four characters are not looked for.
+- A request takes at most 1000 `--set` (1 MiB between them, adding at most 100000 list elements),
+  100 `-f` files of 4 MiB each, 10000 events and 100000 log lines per container (`--tail`).
 
 The full list, with what is planned, is in karga-server's [docs/roadmap.md](https://github.com/hasankaradmir/karga-server/blob/master/docs/roadmap.md).

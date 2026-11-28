@@ -6,6 +6,8 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- After karga-server went away (exit 3), karga says that a change it was making goes on, or resumes
+  when it starts again, and that `karga events <release> -f` follows it.
 - Shell completion of listener names (`gateway listener set`/`remove`), gateway settings revisions
   (`gateway rollback`, `gateway get --revision`) and listener protocols (`listener add --protocol`).
 - USAGE: the gateway commands that ask first; §16: a transformed `writeOnly` value is not
@@ -30,6 +32,11 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- USAGE: pruned revisions' images are removed.
+- `karga exec` exits 125 when it could not run the command (karga-server unavailable, no such
+  release or workload), as `docker run` does; the command's own exit code, 1 to 7 included, is
+  passed on as it is (at most 255). It used to give karga's codes 3, 4 and 5 for its own failures,
+  which a script could not tell from the command's.
 - The help of `--timeout`, `-f` and `-n`/`--tail` says which one a command means: the ready-wait or a
   listener's request timeout, a values file or `--follow`, events or log lines. No flag changes.
 - `gateway listener add` warns on stderr when the gateway listens on an address other than
@@ -89,6 +96,14 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 - `lint` and `template` know `environmentFrom` (workload variables from Secrets); USAGE §9.
 
 ### Fixed
+- `gateway apply`, `rollback` and `edit` send the revision their plan compared with: karga-server
+  refuses the change (exit 5) when the settings changed since, instead of applying a risk the user
+  had not seen. Needs karga-server with API 4.2.
+- USAGE: the bound on all `--set` expressions of a request.
+- USAGE: the forms of a writeOnly value karga recognizes (base64 either way, `quote`, `toJson`).
+- USAGE: the workloads an interrupted backup stopped start again when karga-server starts.
+- USAGE "Repairs": a repair waits at most five minutes for an image pull.
+- USAGE: a gateway revision left unconfirmed by a stopped karga-server is dropped when it starts.
 - USAGE and README: only `uninstall`, `upgrade` and `rollback` have `--dry-run` (and `gateway diff`
   previews a document); `logs` refuses `-o json`/`yaml` (exit 2); the `--yes` help names `gateway
   listener add`, which never asks.
