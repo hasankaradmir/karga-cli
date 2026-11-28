@@ -89,6 +89,7 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 - `lint` and `template` know `environmentFrom` (workload variables from Secrets); USAGE §9.
 
 ### Fixed
+- USAGE: the bound on all `--set` expressions of a request.
 - USAGE: the forms of a writeOnly value karga recognizes (base64 either way, `quote`, `toJson`).
 - USAGE: the workloads an interrupted backup stopped start again when karga-server starts.
 - USAGE "Repairs": a repair waits at most five minutes for an image pull.

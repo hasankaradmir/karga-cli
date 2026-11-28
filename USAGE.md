@@ -1519,7 +1519,7 @@ A new package version (a new `version` in `Package.yaml`) is upgraded the same w
   escaped as `quote` and `toJson` write it: one a template transforms otherwise (`upper`, a hash,
   `b64enc` of text around it) is neither refused outside a Secret nor redacted. Values shorter than
   four characters are not looked for.
-- A request takes at most 1000 `--set`, 100 `-f` files of 4 MiB each, 10000 events and 100000 log
-  lines per container (`--tail`).
+- A request takes at most 1000 `--set` (1 MiB between them, adding at most 100000 list elements),
+  100 `-f` files of 4 MiB each, 10000 events and 100000 log lines per container (`--tail`).
 
 The full list, with what is planned, is in karga-server's [docs/roadmap.md](https://github.com/hasankaradmir/karga-server/blob/master/docs/roadmap.md).
