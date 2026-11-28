@@ -96,6 +96,9 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 - `lint` and `template` know `environmentFrom` (workload variables from Secrets); USAGE §9.
 
 ### Fixed
+- `gateway apply`, `rollback` and `edit` send the revision their plan compared with: karga-server
+  refuses the change (exit 5) when the settings changed since, instead of applying a risk the user
+  had not seen. Needs karga-server with API 4.2.
 - USAGE: the bound on all `--set` expressions of a request.
 - USAGE: the forms of a writeOnly value karga recognizes (base64 either way, `quote`, `toJson`).
 - USAGE: the workloads an interrupted backup stopped start again when karga-server starts.
