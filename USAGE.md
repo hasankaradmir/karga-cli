@@ -355,6 +355,11 @@ $ karga install db examples/postgres --set database.password=s3cret-pw
 ...
 ```
 
+When a deployment prunes old revisions (`--history-max`, 10 by default), karga-server removes their
+images that no kept revision of any release uses: a rollback within the history still finds its
+image. Images with `pullPolicy: never` (built on the host) are never removed, and Docker keeps an
+image a container uses.
+
 A tag that does not exist changes nothing:
 
 ```console

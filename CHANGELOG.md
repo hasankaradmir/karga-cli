@@ -32,6 +32,7 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- USAGE: pruned revisions' images are removed.
 - `karga exec` exits 125 when it could not run the command (karga-server unavailable, no such
   release or workload), as `docker run` does; the command's own exit code, 1 to 7 included, is
   passed on as it is (at most 255). It used to give karga's codes 3, 4 and 5 for its own failures,
