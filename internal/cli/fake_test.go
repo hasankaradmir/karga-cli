@@ -22,7 +22,8 @@ import (
 // SDK's real HTTP layer on a unix socket, so the CLI goes through the same client as in production.
 // What karga-server does with the requests is tested in karga-server.
 type fake struct {
-	mu sync.Mutex
+	gatewayApply api.GatewayApplyRequest
+	mu           sync.Mutex
 
 	result      *api.Result
 	err         error
@@ -264,6 +265,7 @@ func (f *fake) DiffGateway(_ context.Context, doc api.GatewayDocument) (api.Gate
 
 func (f *fake) ApplyGateway(_ context.Context, req api.GatewayApplyRequest) (api.GatewayRevision, error) {
 	f.call("apply " + req.Source + " " + string(req.Content))
+	f.gatewayApply = req
 	return api.GatewayRevision{Revision: 7, Source: req.Source}, f.err
 }
 

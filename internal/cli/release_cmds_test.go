@@ -546,12 +546,15 @@ func TestGatewayDocuments(t *testing.T) {
 	e.f.gatewayPlan = api.GatewayPlan{Changes: []api.GatewayChange{
 		{Kind: "listener", Name: "web", Action: "change", Fields: []string{"timeout: - -> 30s"}},
 		{Kind: "listener", Name: "api", Action: "add", Fields: []string{"port: 8081", "protocol: http"}},
-	}}
+	}, Revision: 6}
 	if out := e.mustRun("gateway", "diff", "-f", file); !strings.Contains(out, "~ listener web: timeout: - -> 30s") || !strings.Contains(out, "+ listener api: port: 8081, protocol: http") {
 		t.Fatalf("diff:\n%s", out)
 	}
 	if out := e.mustRun("gateway", "apply", "-f", file); !strings.Contains(out, "gateway settings applied (revision 7)") || !slices.Contains(e.f.calls, "apply apply DOC") {
 		t.Fatalf("apply: %s %v", out, e.f.calls)
+	}
+	if e.f.gatewayApply.ExpectRevision != 6 { // the server refuses it on settings changed since (SC-16)
+		t.Fatalf("apply expects revision %d, want the diff's 6", e.f.gatewayApply.ExpectRevision)
 	}
 	e.f.calls = nil
 	e.f.gatewayPlan.Risk = "this removes listener spare"

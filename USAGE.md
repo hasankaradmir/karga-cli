@@ -542,6 +542,8 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
 - `edit` opens the document again with the problems on top until it has none; saving it without a
   change gives up and says where your edit is kept.
 - `apply`, `rollback` and `edit` ask before listening beyond loopback or removing a listener (`--yes`).
+- What they apply is tied to the plan they showed: if the settings changed in between (another
+  administrator's change), karga-server refuses it (exit 5); run the command again to see the new plan.
 - If the gateway does not serve the new revision (Envoy cannot bind an address, it does not become
   ready), the revision is dropped and the one before keeps serving:
 
