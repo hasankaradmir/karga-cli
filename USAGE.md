@@ -543,6 +543,8 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   ~ listen: 127.0.0.1 -> 127.0.0.1,10.0.0.9
   Error: ... rejected listener http_10.0.0.9_80: cannot bind '10.0.0.9:80': Cannot assign requested address; the gateway kept revision 4
   ```
+- A revision karga-server had written but the gateway had not routed with yet when it stopped is
+  dropped when it starts again: the one before is in force and the gateway is synced with it.
 - The gateway commands above (`listener add|set|remove`, `set listen|access-log`) apply a revision
   the same way; `karga gateway get` shows the result to keep your document current.
 - With `-o json` or `-o yaml`, `apply`, `rollback` and `edit` write one document: `plan` (what
