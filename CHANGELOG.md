@@ -89,6 +89,7 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 - `lint` and `template` know `environmentFrom` (workload variables from Secrets); USAGE §9.
 
 ### Fixed
+- USAGE: a gateway revision left unconfirmed by a stopped karga-server is dropped when it starts.
 - USAGE and README: only `uninstall`, `upgrade` and `rollback` have `--dry-run` (and `gateway diff`
   previews a document); `logs` refuses `-o json`/`yaml` (exit 2); the `--yes` help names `gateway
   listener add`, which never asks.
