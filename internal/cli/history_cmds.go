@@ -60,7 +60,7 @@ func changeSummary(ctx context.Context, s api.Backend, revs []api.Revision, i in
 	if err != nil {
 		return "?"
 	}
-	n := map[string]int{}
+	n := map[api.Action]int{}
 	for _, r := range d.Resources {
 		n[r.Action]++
 	}

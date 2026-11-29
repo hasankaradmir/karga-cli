@@ -47,7 +47,7 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			}
 			state := health.Container
 			switch {
-			case health.Container == api.ActualMissing:
+			case health.Container == string(api.ActualMissing):
 				state = "not running (nothing is exposed)"
 			case health.Ready:
 				state += ", ready (Envoy " + health.Version + ")"
@@ -152,7 +152,7 @@ func newListenerListCmd(a *app) *cobra.Command {
 			}
 			v := map[string]any{"listen": settings.Listen, "listeners": settings.Listeners, "users": users}
 			return showTable(a, v, settings.Listeners, "NAME\tPORT\tPROTOCOL\tOPTIONS\tSERVICES", func(_ int, l api.Listener) []string {
-				return []string{l.Name, strconv.Itoa(l.Port), l.Protocol, optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}
+				return []string{l.Name, strconv.Itoa(l.Port), string(l.Protocol), optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}
 			})
 		},
 	}

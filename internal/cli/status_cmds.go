@@ -102,7 +102,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 	if rc := rep.Reconcile; rc != nil {
 		line := "never needed"
 		if !rc.Last.IsZero() {
-			line = when(rc.Last) + ", " + rc.Status
+			line = when(rc.Last) + ", " + string(rc.Status)
 			if rc.Error != "" {
 				line += ": " + Printable(rc.Error)
 			}
@@ -115,7 +115,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 	_, _ = fmt.Fprintln(a.stdout)
 	var rows [][]string
 	for _, x := range rep.Resources {
-		health := x.Health
+		health := string(x.Health)
 		if x.Backend != "" {
 			health = "-> " + x.Backend
 		}
@@ -126,7 +126,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		if x.Kind == resource.KindWorkload || x.Kind == api.KindProxy {
 			restarts = strconv.Itoa(x.Restarts)
 		}
-		rows = append(rows, []string{x.Kind, x.Name, x.RuntimeName, strconv.Itoa(x.Revision), x.Desired, x.Actual, restarts, health})
+		rows = append(rows, []string{x.Kind, x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health})
 	}
 	if err := a.table("KIND\tNAME\tRUNTIME NAME\tREVISION\tDESIRED\tACTUAL\tRESTARTS\tHEALTH/BACKEND", rows); err != nil {
 		return nil, err
@@ -355,7 +355,7 @@ func eventRows(ops []api.Operation) [][]string {
 		if user == "" {
 			user = "-" // recorded before karga-server knew its clients
 		}
-		rows = append(rows, []string{when(op.StartedAt), op.Release, op.Type, strconv.Itoa(op.Revision), user, string(op.Status), what})
+		rows = append(rows, []string{when(op.StartedAt), op.Release, string(op.Type), strconv.Itoa(op.Revision), user, string(op.Status), what})
 	}
 	return rows
 }
