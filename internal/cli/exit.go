@@ -98,8 +98,9 @@ func Hint(err error) string {
 		return "the release exists: karga upgrade changes it, or install it under another name"
 	case api.ReasonPortInUse:
 		return "another program or release holds the port: free it, or use another one"
+	default: // interrupted, needs-confirmation: karga-server's message says what to do
+		return ""
 	}
-	return ""
 }
 
 // markUsageErrors makes argument and flag errors of every command usage errors. A group of

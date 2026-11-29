@@ -668,7 +668,7 @@ func TestEventsFollowShowsTheEnd(t *testing.T) {
 	e := newCLIEnv(t)
 	followEvery = time.Millisecond
 	t.Cleanup(func() { followEvery = 2 * time.Second })
-	op := func(id int64, status string) api.Operation {
+	op := func(id int64, status api.OperationStatus) api.Operation {
 		return api.Operation{ID: id, Release: "r", Type: "upgrade", Status: status}
 	}
 	var asked []int64

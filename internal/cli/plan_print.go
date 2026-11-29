@@ -25,7 +25,7 @@ func planCounts(p api.Plan) (create, update, del, unchanged int) {
 	return
 }
 
-var actionSymbol = map[string]string{api.ActionCreate: "+", api.ActionUpdate: "~", api.ActionDelete: "-"}
+var actionSymbol = map[api.Action]string{api.ActionCreate: "+", api.ActionUpdate: "~", api.ActionDelete: "-"}
 
 // planHeader names the release and the revision a plan moves it to (from 0: a first one).
 func planHeader(b *strings.Builder, releaseName string, from, to int) {
