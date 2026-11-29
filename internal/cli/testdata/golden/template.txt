@@ -1,0 +1,32 @@
+---
+# Source: demo/templates/storage.yaml
+apiVersion: karga.io/v1alpha1
+kind: Volume
+metadata:
+  name: r-data
+---
+# Source: demo/templates/storage.yaml
+apiVersion: karga.io/v1alpha1
+kind: Config
+metadata:
+  name: r-web
+spec:
+  files:
+    default.conf: |
+      server { listen 80; }
+---
+# Source: demo/templates/workload.yaml
+apiVersion: karga.io/v1alpha1
+kind: Workload
+metadata:
+  name: r-web
+spec:
+  image: "nginx:1.27"
+  ports:
+    - name: http
+      containerPort: 8080
+  mounts:
+    - config: r-web
+      mountPath: /etc/nginx/conf.d
+    - volume: r-data
+      mountPath: /data

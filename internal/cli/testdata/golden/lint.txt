@@ -1,0 +1,3 @@
+==> Linting testdata/demo
+
+1 package(s) linted, 0 failed
