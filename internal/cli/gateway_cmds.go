@@ -2,9 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"net"
-	"net/netip"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -18,12 +15,11 @@ func newGatewayCmd(a *app) *cobra.Command {
 		Use:   "gateway",
 		Short: "Configure the host gateway: where it listens and on which listeners",
 		Long: "The gateway is the host's single entry point. Its administrator decides where it listens\n" +
-			"(set listen, default 127.0.0.1) and on which ports (listeners); packages only attach their\n" +
-			"Services to listeners by name and can open nothing themselves.",
+			"(listen, default 127.0.0.1), on which ports (listeners) and whether it logs requests\n" +
+			"(accessLog), in the gateway document: karga gateway edit, or get, diff and apply -f.\n" +
+			"Packages only attach their Services to listeners by name and can open nothing themselves.",
 	}
-	set := &cobra.Command{Use: "set", Short: "Change a gateway setting"}
-	set.AddCommand(newGatewayAccessLogCmd(a), newGatewayListenCmd(a))
-	cmd.AddCommand(newGatewayStatusCmd(a), set, newListenerCmd(a))
+	cmd.AddCommand(newGatewayStatusCmd(a), newListenerCmd(a))
 	addDocumentCmds(a, cmd)
 	return cmd
 }
@@ -83,45 +79,6 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 	}
 }
 
-func newGatewayAccessLogCmd(a *app) *cobra.Command {
-	return &cobra.Command{
-		Use:       "access-log on|off",
-		Short:     "Log every request and connection the gateway handles (off by default)",
-		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
-		ValidArgs: []string{"on", "off"},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			s := a.backend()
-			if err := s.SetGatewayAccessLog(cmd.Context(), api.GatewayAccessLogRequest{Enabled: args[0] == "on"}); err != nil {
-				return err
-			}
-			return a.report(map[string]any{"accessLog": args[0] == "on"}, "gateway access log %s\n", args[0])
-		},
-	}
-}
-
-func newGatewayListenCmd(a *app) *cobra.Command {
-	return &cobra.Command{
-		Use:   "listen <ip>[,<ip>...]",
-		Short: "Set the host addresses every listener binds (default 127.0.0.1; 0.0.0.0 is every interface)",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			var addrs []string
-			for _, ip := range strings.Split(args[0], ",") {
-				addrs = append(addrs, strings.TrimSpace(ip))
-			}
-			req := api.GatewayListenRequest{Addresses: addrs}
-			if err := a.confirm(cmd, req.Risk(), &req.Confirmed); err != nil {
-				return err
-			}
-			s := a.backend()
-			if err := s.SetGatewayListen(cmd.Context(), req); err != nil {
-				return err
-			}
-			return a.report(map[string]any{"listen": addrs}, "gateway listens on %s\n", strings.Join(addrs, ", "))
-		},
-	}
-}
-
 // printGatewayPlan shows what applying a gateway document changes; problems make the command fail
 // (exit 2).
 func (a *app) printGatewayPlan(plan api.GatewayPlan) error {
@@ -157,24 +114,6 @@ func (a *app) printGatewayPlan(plan api.GatewayPlan) error {
 	return nil
 }
 
-// optionFlags adds the listener option flags to cmd, written to o.
-func optionFlags(cmd *cobra.Command, o *api.ListenerOptions) {
-	cmd.Flags().StringVar(&o.Timeout, "timeout", "", "the listener's request timeout (http, https): longest a request may take, e.g. 30s (504 after it; default none); not the ready-wait --timeout of install and upgrade")
-	cmd.Flags().StringVar(&o.IdleTimeout, "idle-timeout", "", "close a request or tcp connection idle this long, e.g. 10m (default 5m for http, 1h for tcp)")
-	cmd.Flags().StringVar(&o.MaxBody, "max-body", "", "http, https: largest request body, e.g. 10Mi, at most 16Mi (413 beyond it; default none)")
-	cmd.Flags().StringVar(&o.RateLimit, "rate-limit", "", "http, https: requests per second or minute, e.g. 100/s (429 beyond it; default none)")
-	cmd.Flags().StringVar(&o.ProxyProtocol, "proxy-protocol", "", "tcp: send the client address first, v1 or v2 (the backend must expect it)")
-	cmd.Flags().BoolVar(&o.RedirectHTTPS, "redirect-https", false, "http: redirect plain requests for the hosts an https listener serves to it")
-}
-
-// unset turns the values that remove an option into none.
-func unset(v string) string {
-	if v == "0" || v == "off" {
-		return ""
-	}
-	return v
-}
-
 // optionsText lists the options that are set, or "-".
 func optionsText(o api.ListenerOptions) string {
 	var out []string
@@ -195,8 +134,8 @@ func optionsText(o api.ListenerOptions) string {
 }
 
 func newListenerCmd(a *app) *cobra.Command {
-	cmd := &cobra.Command{Use: "listener", Short: "Define the ports services can be exposed on"}
-	cmd.AddCommand(newListenerListCmd(a), newListenerAddCmd(a), newListenerSetCmd(a), newListenerRemoveCmd(a))
+	cmd := &cobra.Command{Use: "listener", Short: "Show the ports services can be exposed on (defined in the gateway document)"}
+	cmd.AddCommand(newListenerListCmd(a))
 	return cmd
 }
 
@@ -217,103 +156,4 @@ func newListenerListCmd(a *app) *cobra.Command {
 			})
 		},
 	}
-}
-
-func newListenerAddCmd(a *app) *cobra.Command {
-	var l api.Listener
-	add := &cobra.Command{
-		Use:   "add <name> --port <port> --protocol tcp|http|https",
-		Short: "Define a listener (a tcp listener belongs to one service; http and https are shared by host)",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			l.Name = args[0]
-			s := a.backend()
-			if err := s.AddGatewayListener(cmd.Context(), l); err != nil {
-				return err
-			}
-			// It asks nothing (a listener serves only what is exposed on it), but says when it is open
-			// to other hosts; the settings are read only for that.
-			if settings, _, err := s.GatewaySettings(cmd.Context()); err == nil {
-				if open := reachable(settings.Listen, l.Port); len(open) > 0 {
-					_, _ = fmt.Fprintf(a.stderr, "warning: listener %s is reachable from other hosts on %s\n", l.Name, strings.Join(open, ", "))
-				}
-			}
-			return a.report(l, "listener %s added (%s on port %d)\n", l.Name, l.Protocol, l.Port)
-		},
-	}
-	add.Flags().IntVar(&l.Port, "port", 0, "host port")
-	add.Flags().StringVar(&l.Protocol, "protocol", "", "tcp, http or https")
-	_ = add.MarkFlagRequired("port")
-	_ = add.MarkFlagRequired("protocol")
-	optionFlags(add, &l.ListenerOptions)
-	return add
-}
-
-func newListenerSetCmd(a *app) *cobra.Command {
-	var opts api.ListenerOptions
-	set := &cobra.Command{
-		Use:   "set <name> [--timeout d] [--idle-timeout d] [--max-body size] [--rate-limit n/s] [--proxy-protocol v1|v2]",
-		Short: "Change the options of a listener (0 or off removes one); options not given stay",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			s := a.backend()
-			settings, _, err := s.GatewaySettings(cmd.Context())
-			if err != nil {
-				return err
-			}
-			i := slices.IndexFunc(settings.Listeners, func(l api.Listener) bool { return l.Name == args[0] })
-			if i < 0 {
-				return fmt.Errorf("gateway listener %q: %w", args[0], api.ErrNotFound)
-			}
-			req := api.GatewayListenerSetRequest{Name: args[0], ListenerOptions: settings.Listeners[i].ListenerOptions}
-			for flag, field := range map[string]*string{"timeout": &req.Timeout, "idle-timeout": &req.IdleTimeout,
-				"max-body": &req.MaxBody, "rate-limit": &req.RateLimit, "proxy-protocol": &req.ProxyProtocol} {
-				if cmd.Flags().Changed(flag) {
-					v, _ := cmd.Flags().GetString(flag)
-					*field = unset(v)
-				}
-			}
-			if cmd.Flags().Changed("redirect-https") {
-				req.RedirectHTTPS, _ = cmd.Flags().GetBool("redirect-https")
-			}
-			if err := s.SetGatewayListener(cmd.Context(), req); err != nil {
-				return err
-			}
-			return a.report(req, "listener %s: %s\n", req.Name, optionsText(req.ListenerOptions))
-		},
-	}
-	optionFlags(set, &opts)
-	return set
-}
-
-func newListenerRemoveCmd(a *app) *cobra.Command {
-	return &cobra.Command{
-		Use:   "remove <name>",
-		Short: "Remove a listener no service uses",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			req := api.GatewayListenerRequest{Name: args[0]}
-			if err := a.confirm(cmd, req.Risk(), &req.Confirmed); err != nil {
-				return err
-			}
-			s := a.backend()
-			if err := s.RemoveGatewayListener(cmd.Context(), req); err != nil {
-				return err
-			}
-			return a.report(map[string]any{"listener": args[0], "removed": true}, "listener %s removed\n", args[0])
-		},
-	}
-}
-
-// reachable are the addresses of listen, with port, that other hosts can reach: every one but a
-// loopback address (no listen is 127.0.0.1).
-func reachable(listen []string, port int) []string {
-	var out []string
-	for _, ip := range listen {
-		if a, err := netip.ParseAddr(ip); err == nil && a.IsLoopback() {
-			continue
-		}
-		out = append(out, net.JoinHostPort(ip, strconv.Itoa(port)))
-	}
-	return out
 }

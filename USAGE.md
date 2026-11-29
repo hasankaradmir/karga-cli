@@ -439,57 +439,45 @@ A workload publishes nothing. Two things make it reachable:
 
 ### Listeners and listen addresses (the administrator)
 
+The administrator keeps the gateway's settings in one document (below): where it listens, its
+listeners and its access log. There is no command that changes one setting; `karga gateway edit`
+changes the settings in force, `diff -f` and `apply -f` a document you keep.
+
 ```console
 $ karga gateway listener list
 NAME   PORT  PROTOCOL  OPTIONS            SERVICES
 http   80    http      redirect-https=on
 https  443   https     -
-
-$ karga gateway listener add pg --port 15432 --protocol tcp
-listener pg added (tcp on port 15432)
 ```
 
+- A listener has a name, a port and a protocol (`tcp`, `http` or `https`), in `spec.listeners`:
+  `- {name: pg, port: 15432, protocol: tcp}`.
 - `http` and `https` listeners are shared: each exposure selects a Service by host name and path (`pathType` prefix or exact; below)
   prefix. A `tcp` listener belongs to one Service.
-- Every listener binds the addresses of `karga gateway set listen`, by default `127.0.0.1` only:
-  nothing is reachable from other machines until you say so.
-
-  ```console
-  $ karga gateway set listen 0.0.0.0          # every interface; or a list: 10.0.0.5,127.0.0.1
-  gateway listens on 0.0.0.0
-  ```
-
-  Then make sure DNS points the host names at the server and the firewall lets the ports through.
+- Every listener binds the addresses of `spec.listen`, by default `127.0.0.1` only: nothing is
+  reachable from other machines until you say so (`listen: [0.0.0.0]` is every interface, or a
+  list: `[10.0.0.5, 127.0.0.1]`). Then make sure DNS points the host names at the server and the
+  firewall lets the ports through.
 - A listener's options bound what reaches the Services on it. They are the administrator's, shared
-  by every route on the listener, and change without restarting the gateway. Give them to
-  `listener add` or change them with `listener set` (options not given stay; `0` or `off` removes
-  one):
-
-  ```console
-  $ karga gateway listener set http --timeout 30s --max-body 10Mi --rate-limit 100/s
-  listener http: timeout=30s max-body=10Mi rate-limit=100/s redirect-https=on
-  $ karga gateway listener set pg --proxy-protocol v2 --idle-timeout 8h
-  listener pg: idle-timeout=8h proxy-protocol=v2
-  ```
+  by every route on the listener, and change without restarting the gateway. They are fields of
+  the listener; one left out is none:
 
   | Option | Listeners | Effect |
   |--------|-----------|--------|
-  | `--timeout` | http, https | Longest a request may take; the gateway answers 504 after it. Default: none. (Not the `--timeout` of `install` and `upgrade`, which waits for workloads to become ready.) |
-  | `--idle-timeout` | all | Closes a request, a WebSocket or a tcp connection that sends nothing either way for that long. Default: 5m (http), 1h (tcp). |
-  | `--max-body` | http, https | Largest request body, at most `16Mi`; 413 beyond it. The gateway holds each request's body in memory, and its memory is 128Mi: a few large uploads at once can exhaust it. Larger uploads are limited by the application. |
-  | `--rate-limit` | http, https | Requests per second or minute (`100/s`, `600/m`) for the whole listener (an https listener counts each host on its own); 429 beyond it. |
-  | `--proxy-protocol` | tcp | Sends the client's address first on every connection (`v1` or `v2`). The backend must expect it (PostgreSQL does not; HAProxy, nginx `proxy_protocol` and most mail servers do). |
-  | `--redirect-https` | http | Answers plain requests for the hosts an https listener serves (and this one does not) with a redirect to that listener's port. The default `http` listener has it. |
-- A listener a Service uses cannot be removed:
-
-  ```console
-  $ karga gateway listener remove pg
-  Error: gateway listener "pg" is used by db/postgres; remove those exposures first
-  ```
+  | `timeout` | http, https | Longest a request may take, e.g. `30s`; the gateway answers 504 after it. Default: none. (Not the `--timeout` of `install` and `upgrade`, which waits for workloads to become ready.) |
+  | `idleTimeout` | all | Closes a request, a WebSocket or a tcp connection that sends nothing either way for that long. Default: 5m (http), 1h (tcp). |
+  | `maxBody` | http, https | Largest request body, e.g. `10Mi`, at most `16Mi`; 413 beyond it. The gateway holds each request's body in memory, and its memory is 128Mi: a few large uploads at once can exhaust it. Larger uploads are limited by the application. |
+  | `rateLimit` | http, https | Requests per second or minute (`100/s`, `600/m`) for the whole listener (an https listener counts each host on its own); 429 beyond it. |
+  | `proxyProtocol` | tcp | Sends the client's address first on every connection (`v1` or `v2`). The backend must expect it (PostgreSQL does not; HAProxy, nginx `proxy_protocol` and most mail servers do). |
+  | `redirectHTTPS` | http | Answers plain requests for the hosts an https listener serves (and this one does not) with a redirect to that listener's port. The default `http` listener has it. |
+- `accessLog: true` logs every request and connection the gateway handles (off by default; see
+  `karga logs --gateway`).
+- A listener a Service uses cannot be removed, nor changed to another protocol: the plan has a
+  problem (`listener pg is used by db/postgres; remove those exposures first`).
 
 ### Gateway settings as a document
 
-The gateway settings are also a document you keep where you like (a git repository, `/etc`),
+The gateway settings are a document you keep where you like (a git repository, `/etc`),
 like a Kubernetes manifest. karga never writes it: it keeps the revisions applied (the last 10).
 
 ```console
@@ -520,7 +508,7 @@ gateway settings applied (revision 4)
 
 $ karga gateway history
 REVISION        TIME                        ACTOR  SOURCE
-2               2026-11-19 10:02:11 +03:00  alice  listener add pg
+2               2026-11-19 10:02:11 +03:00  alice  edit
 3               2026-11-19 10:14:40 +03:00  alice  apply
 4 (in force)    2026-11-19 10:31:05 +03:00  alice  apply
 
@@ -541,7 +529,9 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   check that an address or port can be bound: that shows on apply (below).
 - `edit` opens the document again with the problems on top until it has none; saving it without a
   change gives up and says where your edit is kept.
-- `apply`, `rollback` and `edit` ask before listening beyond loopback or removing a listener (`--yes`).
+- `apply`, `rollback` and `edit` ask before listening beyond loopback, opening a listener on an
+  address other machines reach (`listener pg opens 10.0.0.5:15432 to other machines`) or removing
+  a listener (`--yes`).
 - What they apply is tied to the plan they showed: if the settings changed in between (another
   administrator's change), karga-server refuses it (exit 5); run the command again to see the new plan.
 - If the gateway does not serve the new revision (Envoy cannot bind an address, it does not become
@@ -554,8 +544,8 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   ```
 - A revision karga-server had written but the gateway had not routed with yet when it stopped is
   dropped when it starts again: the one before is in force and the gateway is synced with it.
-- The gateway commands above (`listener add|set|remove`, `set listen|access-log`) apply a revision
-  the same way; `karga gateway get` shows the result to keep your document current.
+- `karga gateway get` shows the settings in force (after an `edit`, say) to keep your document
+  current.
 - With `-o json` or `-o yaml`, `apply`, `rollback` and `edit` write one document: `plan` (what
   changes) and `revision` (the one applied); with nothing to change, the plan alone.
 
@@ -627,17 +617,17 @@ Error: Service "web": expose http on listener http: shop.local/ is already route
 revision 1 failed; nothing was installed. Fix the problem and run 'karga install' again
 
 $ karga install db examples/postgres --set database.password=s3cret-pw --set service.listener=pg
-Error: Service "postgres": expose postgres on listener pg: no such gateway listener; the host's administrator adds it with 'karga gateway listener add pg --port <port> --protocol tcp|http|https'
+Error: Service "postgres": expose postgres on listener pg: no such gateway listener; the host's administrator adds it to the gateway document ('karga gateway edit': listeners: - {name: pg, port: <port>, protocol: tcp|http|https})
 ```
 
 Applications behind http and https listeners receive the client address in `x-forwarded-for`, and
 only it: a value the client sent is replaced, so it cannot pass for another address (behind a CDN or
 load balancer, the address is theirs). A client must send its request headers within 10 seconds,
 and a connection without requests is closed after an hour; https takes TLS 1.2 or newer. tcp
-backends receive it with the listener's `--proxy-protocol`. Unless the listener sets a `--timeout`,
+backends receive it with the listener's `proxyProtocol`. Unless the listener sets a `timeout`,
 requests may take as long as they need (uploads, server-sent events, long polls) and WebSocket
 connections pass through; a request or WebSocket that sends nothing either way for 5 minutes (the
-listener's `--idle-timeout`) is closed.
+listener's `idleTimeout`) is closed.
 
 ### TLS
 
@@ -672,7 +662,7 @@ one; the gateway serves it after the upgrade. There is no automatic certificate 
 ### Gateway access log
 
 ```console
-$ karga gateway set access-log on
+$ karga gateway edit                    # accessLog: true
 $ karga logs --gateway -f
 [2026-11-17T04:58:08.117Z] "GET /logged HTTP/1.1" 404 - 0 124 2 1 "192.0.2.57" "Go-http-client/1.1" ...
 ```
@@ -757,7 +747,7 @@ $ docker port db-karga-proxy-6e2b9f14      # nor does the proxy: the gateway rea
 ```
 
 Other workloads of the release connect to `postgres:5432`; outside clients to the `pg` listener
-(`127.0.0.1:15432` until `karga gateway set listen` says otherwise).
+(`127.0.0.1:15432` until the gateway document's `listen` says otherwise).
 
 Volumes have `retention: retain` by default: `uninstall` keeps them and a later install of the same
 release name reuses them, and a volume removed from the package stays in Docker. `retention: delete`
@@ -964,15 +954,13 @@ on them.
 Commands that only ask karga-server something give up after `--request-timeout` (default `30s`;
 `0` waits for ever). Deployments, `uninstall`, `reconcile`, `logs`, `exec`, volume backup, restore
 and undo-restore, `--watch`/`-f`, and the gateway commands that open an editor or ask first (`gateway
-edit`, `apply`, `rollback`, `set listen`, `listener remove`) are not bounded: a timeout would end an
+edit`, `apply`, `rollback`) are not bounded: a timeout would end an
 edit or run while you answer.
 
 Commands that delete data or expose services ask first on a terminal: `uninstall`, `volume
-restore`, `volume undo-restore`, `gateway set listen` with an address other than loopback, `gateway listener remove`,
-`gateway apply`, `rollback` and `edit` when the change carries a risk, and `upgrade`/`rollback` with
-`--delete-volumes`. `gateway listener add` does not ask: a new listener serves only what is exposed
-on it (it warns when the gateway listens on an address other than loopback, as the listener is then
-reachable from other hosts). In a script (stdin is not a terminal) they need
+restore`, `volume undo-restore`, `gateway apply`, `rollback` and `edit` when the change carries a
+risk (an address other than loopback, a listener opened to other machines, a listener removed), and
+`upgrade`/`rollback` with `--delete-volumes`. In a script (stdin is not a terminal) they need
 `--yes` (`-y`). `--dry-run` shows first what `uninstall`, `upgrade` and `rollback` would do, and
 `gateway diff` what a gateway document changes; the volume commands and the other gateway commands
 have no dry run. karga-server refuses these requests unless
@@ -987,7 +975,7 @@ the client says the user agreed, so no client skips the question.
 | 4 | The release, revision, resource or image does not exist |
 | 5 | Another operation holds the release, or it exists already |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
-| 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause`, `resume`, `gateway set access-log` and `gateway listener add`/`set`: karga-server may have applied the change, and the message says how to check |
+| 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause` and `resume`: karga-server may have applied the change, and the message says how to check |
 | 125 | `karga exec` could not run the command (karga-server unavailable, no such release or workload); wrong arguments are still 2 |
 | other | `karga exec`: the command's own exit code, 1 to 7 included (up to 255) |
 
@@ -996,7 +984,7 @@ the client says the user agreed, so no client skips the question.
 | Error | Meaning and fix |
 |-------|-----------------|
 | `values do not match values.schema.json` | A value has the wrong type or range; fix the `--set` or file. |
-| `no such gateway listener` | The Service exposes on a listener the host does not have; the administrator adds it (`karga gateway listener add`) or the package uses another one. |
+| `no such gateway listener` | The Service exposes on a listener the host does not have; the administrator adds it to the gateway document (`karga gateway edit`) or the package uses another one. |
 | `... is already routed to R/S` / `the listener is used by R/S` | Another release's Service holds that host and path, or that tcp listener. |
 | `...:N is taken by another process on this host` | Another program holds a listener's port on a listen address. |
 | `is a tcp listener and takes no host` / `needs a host` / `needs tls.secret` | The exposure does not fit the listener's protocol. |
@@ -1392,7 +1380,7 @@ $ karga gateway listener list
 NAME   PORT  PROTOCOL  OPTIONS            SERVICES
 http   80    http      redirect-https=on
 https  443   https     -
-$ karga gateway set listen 0.0.0.0        # every interface; the default 127.0.0.1 is local only
+$ karga gateway edit                      # listen: [0.0.0.0], every interface; the default 127.0.0.1 is local only
 ```
 
 Point the domain's DNS record (`A` or `AAAA`) at the host and let port 80 (and 443 for https)

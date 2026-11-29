@@ -229,32 +229,6 @@ func (f *fake) GatewaySettings(context.Context) (api.Settings, map[string][]stri
 	return f.settings, f.users, f.err
 }
 
-func (f *fake) SetGatewayAccessLog(_ context.Context, req api.GatewayAccessLogRequest) error {
-	f.call(map[bool]string{true: "access-log on", false: "access-log off"}[req.Enabled])
-	return f.err
-}
-
-func (f *fake) SetGatewayListen(_ context.Context, req api.GatewayListenRequest) error {
-	f.settings.Listen = req.Addresses
-	f.call("listen")
-	return f.err
-}
-
-func (f *fake) AddGatewayListener(_ context.Context, l api.Listener) error {
-	f.call("add " + l.Name)
-	return f.err
-}
-
-func (f *fake) SetGatewayListener(_ context.Context, req api.GatewayListenerSetRequest) error {
-	for i, l := range f.settings.Listeners {
-		if l.Name == req.Name {
-			f.settings.Listeners[i].ListenerOptions = req.ListenerOptions
-		}
-	}
-	f.call("set " + req.Name)
-	return f.err
-}
-
 func (f *fake) DiffGateway(_ context.Context, doc api.GatewayDocument) (api.GatewayPlan, error) {
 	f.call("diff " + string(doc.Content))
 	if f.gatewayDiff != nil {
@@ -276,11 +250,6 @@ func (f *fake) ExportGateway(_ context.Context, req api.GatewayExportRequest) (a
 
 func (f *fake) GatewayHistory(context.Context) ([]api.GatewayRevision, error) {
 	return f.gatewayRevs, f.err
-}
-
-func (f *fake) RemoveGatewayListener(_ context.Context, req api.GatewayListenerRequest) error {
-	f.call("remove " + req.Name)
-	return f.err
 }
 
 var _ api.Backend = (*fake)(nil)
