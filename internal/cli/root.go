@@ -135,7 +135,7 @@ func addGlobalFlags(a *app, root *cobra.Command) {
 	root.PersistentFlags().StringVar(&a.socket, "socket", "", "karga-server's socket (default $KARGA_SOCKET or "+api.DefaultSocket+")")
 	root.PersistentFlags().DurationVar(&a.requestTimeout, "request-timeout", 30*time.Second,
 		"give up waiting for karga-server after this long (0: never); deployments, logs, exec, backups and --watch/--follow are not bounded")
-	root.PersistentFlags().BoolVarP(&a.yes, "yes", "y", false, "do not ask before commands that delete data or expose services (needed in scripts; gateway listener add never asks)")
+	root.PersistentFlags().BoolVarP(&a.yes, "yes", "y", false, "do not ask before commands that delete data or expose services (needed in scripts)")
 	root.PersistentFlags().BoolVar(&a.debug, "debug", false, "enable debug logging")
 	root.PersistentFlags().StringVar(&a.logFormat, "log-format", "text", "log format on stderr: text|json")
 	root.PersistentFlags().StringVar(&a.color, "color", "auto", "color tables: auto (a terminal without NO_COLOR), always or never")
@@ -145,8 +145,6 @@ func addGlobalFlags(a *app, root *cobra.Command) {
 // karga-server applied the change; each says how to see whether it did.
 var timedMutations = map[string]string{
 	"karga pause": "karga status <release>", "karga resume": "karga status <release>",
-	"karga gateway set access-log": "karga gateway get", "karga gateway listener add": "karga gateway listener list",
-	"karga gateway listener set": "karga gateway listener list",
 }
 
 // markTimedMutations makes a timeout of a timed mutation exit 7 (it may have been applied), not 3.
@@ -174,7 +172,6 @@ var untimedCommands = map[string]bool{
 	"karga reconcile": true, "karga logs": true, "karga exec": true,
 	"karga volume backup": true, "karga volume restore": true, "karga volume undo-restore": true,
 	"karga gateway edit": true, "karga gateway apply": true, "karga gateway rollback": true,
-	"karga gateway set listen": true, "karga gateway listener remove": true,
 }
 
 // untimed reports whether cmd is left unbounded by --request-timeout.

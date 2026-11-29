@@ -5,6 +5,14 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Removed
+- **Breaking (API 5.0, karga-server of API 5 needed):** the gateway settings change through the
+  document only: `karga gateway edit`, or `get`, `diff -f` and `apply -f`. `gateway set access-log`,
+  `gateway set listen` and `gateway listener add|set|remove` are gone; `gateway listener list` and
+  `gateway status` stay. A listener the document opens on an address other machines reach is a risk
+  of the plan: `apply`, `rollback` and `edit` ask before it (`--yes` in a script), where `listener
+  add` only warned.
+
 ### Added
 - After karga-server went away (exit 3), karga says that a change it was making goes on, or resumes
   when it starts again, and that `karga events <release> -f` follows it.

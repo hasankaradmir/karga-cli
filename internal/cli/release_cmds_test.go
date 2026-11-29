@@ -284,24 +284,6 @@ func TestGatewayCommands(t *testing.T) {
 	if out := e.mustRun("gateway", "listener", "list"); !strings.Contains(out, "http   80    http      rate-limit=100/s  shop/web") {
 		t.Fatalf("listeners:\n%s", out)
 	}
-	e.mustRun("gateway", "listener", "add", "pg", "--port", "5432", "--protocol", "tcp")
-	// set changes only the options given; 0 removes one.
-	e.mustRun("gateway", "listener", "set", "http", "--timeout", "30s", "--rate-limit", "0", "--redirect-https")
-	if o := e.f.settings.Listeners[0].ListenerOptions; o != (api.ListenerOptions{Timeout: "30s", RedirectHTTPS: true}) {
-		t.Fatalf("options after set: %+v", o)
-	}
-	if _, err := e.run("gateway", "listener", "set", "nope", "--timeout", "1s"); err == nil {
-		t.Fatal("set on a missing listener")
-	}
-	e.mustRun("gateway", "listener", "remove", "pg", "--yes")
-	e.mustRun("gateway", "set", "listen", "10.0.0.5,127.0.0.1", "--yes")
-	e.mustRun("gateway", "set", "access-log", "on")
-	if got := strings.Join(e.f.calls, ","); got != "add pg,set http,remove pg,listen,access-log on" || len(e.f.settings.Listen) != 2 {
-		t.Fatalf("calls: %s %v", got, e.f.settings.Listen)
-	}
-	if _, err := e.run("gateway", "set", "access-log", "maybe"); err == nil {
-		t.Fatal("invalid value accepted")
-	}
 }
 
 func TestReconcileCommands(t *testing.T) {
@@ -372,11 +354,8 @@ func TestDynamicCompletion(t *testing.T) {
 		{[]string{"volume", "backup", "web1", ""}, "data"},
 		{[]string{"rollback", "web1", ""}, "2 1"},
 		{[]string{"events", ""}, "redis1 web1"},
-		{[]string{"gateway", "listener", "set", ""}, "http pg"},
-		{[]string{"gateway", "listener", "remove", "p"}, "pg"},
 		{[]string{"gateway", "rollback", ""}, "2 1"},
 		{[]string{"gateway", "get", "--revision", ""}, "2 1"},
-		{[]string{"gateway", "listener", "add", "x", "--protocol", ""}, "tcp http https"},
 	} {
 		if got := complete(tc.args...); got != tc.want {
 			t.Errorf("complete %v: got %q, want %q", tc.args, got, tc.want)
@@ -472,8 +451,6 @@ func TestConfirmations(t *testing.T) {
 	for _, args := range [][]string{
 		{"uninstall", "r"},
 		{"uninstall", "r", "--delete-volumes"},
-		{"gateway", "set", "listen", "0.0.0.0"},
-		{"gateway", "listener", "remove", "web"},
 		{"upgrade", "r", demo, "--delete-volumes"},
 		{"rollback", "r", "--delete-volumes"},
 	} {
@@ -484,14 +461,11 @@ func TestConfirmations(t *testing.T) {
 			t.Errorf("%v --yes: %v", args, err)
 		}
 	}
-	// Nothing to confirm: a dry run, loopback addresses.
-	for _, args := range [][]string{{"uninstall", "r", "--dry-run"}, {"gateway", "set", "listen", "127.0.0.1, ::1"}, {"upgrade", "r", demo, "--delete-volumes", "--dry-run"}} {
+	// Nothing to confirm: a dry run.
+	for _, args := range [][]string{{"uninstall", "r", "--dry-run"}, {"upgrade", "r", demo, "--delete-volumes", "--dry-run"}} {
 		if _, err := e.run(args...); err != nil {
 			t.Errorf("%v: %v", args, err)
 		}
-	}
-	if got := e.f.settings.Listen; len(got) != 2 || got[1] != "::1" {
-		t.Errorf("listen addresses are trimmed: %q", got)
 	}
 }
 
@@ -501,9 +475,7 @@ func TestStructuredOutput(t *testing.T) {
 	e.f.status = &api.StatusReport{Release: api.Release{Name: "r", Status: api.StatusDeployed}}
 	e.f.ops = []api.Operation{{ID: 2, Release: "r", Type: "upgrade"}, {ID: 1, Release: "r", Type: "install"}}
 	for _, args := range [][]string{
-		{"pause", "r"}, {"resume", "r"}, {"gateway", "set", "access-log", "on"},
-		{"gateway", "listener", "add", "pg", "--port", "5432", "--protocol", "tcp"},
-		{"gateway", "listener", "remove", "pg", "--yes"}, {"uninstall", "r", "--yes"},
+		{"pause", "r"}, {"resume", "r"}, {"uninstall", "r", "--yes"},
 		{"status", "r"}, {"events", "r"}, {"template", "web", demo}, {"show", "readme", demo},
 	} {
 		out, err := e.run(append(args, "-o", "json")...)
@@ -743,7 +715,7 @@ func TestEventsFollowShowsTheEnd(t *testing.T) {
 func TestTimedMutationTimeout(t *testing.T) {
 	e := newCLIEnv(t)
 	e.f.delay = 300 * time.Millisecond
-	for _, args := range [][]string{{"pause", "r"}, {"resume", "r"}, {"gateway", "listener", "add", "pg", "--port", "15432", "--protocol", "tcp"}} {
+	for _, args := range [][]string{{"pause", "r"}, {"resume", "r"}} {
 		_, err := e.run(append(args, "--request-timeout", "50ms")...)
 		if c := ExitCode(err); c != ExitDetached || !strings.Contains(err.Error(), "may have applied it") || Hint(err) != "" {
 			t.Fatalf("%v: exit %d, %v, hint %q", args, c, err, Hint(err))
@@ -752,21 +724,6 @@ func TestTimedMutationTimeout(t *testing.T) {
 	e.f.slow = 300 * time.Millisecond
 	if _, err := e.run("list", "--request-timeout", "50ms"); ExitCode(err) != ExitUnavailable {
 		t.Fatalf("list: exit %d", ExitCode(err))
-	}
-}
-
-// listener add asks nothing but warns when the gateway listens beyond loopback.
-func TestListenerAddWarnsWhenReachable(t *testing.T) {
-	e := newCLIEnv(t)
-	e.f.settings = api.Settings{Listen: []string{"127.0.0.1", "0.0.0.0", "::1"}}
-	e.mustRun("gateway", "listener", "add", "pg", "--port", "15432", "--protocol", "tcp")
-	if want := "warning: listener pg is reachable from other hosts on 0.0.0.0:15432\n"; e.stderr != want {
-		t.Fatalf("stderr %q", e.stderr)
-	}
-	e.f.settings = api.Settings{} // 127.0.0.1
-	e.mustRun("gateway", "listener", "add", "pg2", "--port", "15433", "--protocol", "tcp")
-	if strings.Contains(e.stderr, "warning") {
-		t.Fatalf("stderr %q", e.stderr)
 	}
 }
 
@@ -837,5 +794,30 @@ func TestExitCodeTable(t *testing.T) {
 		if got := ExitCode(err); got != want {
 			t.Errorf("%v: %d, want %d", err, got, want)
 		}
+	}
+}
+
+// The gateway settings change through the document only (API 5): the commands that changed one
+// setting are gone, and a listener the document opens to other machines needs --yes in a script.
+func TestGatewayChangesThroughTheDocument(t *testing.T) {
+	e := newCLIEnv(t)
+	for _, args := range [][]string{{"gateway", "listener", "add", "pg"}, {"gateway", "set", "listen", "0.0.0.0"}, {"gateway", "set", "access-log", "on"}} {
+		if _, err := e.run(args...); ExitCode(err) != ExitUsage {
+			t.Errorf("%v: exit %d, %v", args, ExitCode(err), err)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "gateway.yaml")
+	if err := os.WriteFile(file, []byte("DOC"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.f.gatewayPlan = api.GatewayPlan{Changes: []api.GatewayChange{{Kind: "listener", Name: "pg", Action: "add"}},
+		Risk: "listener pg opens 0.0.0.0:5432 to other machines"}
+	if _, err := e.run("gateway", "apply", "-f", file); ExitCode(err) != ExitUsage ||
+		!strings.Contains(err.Error(), "Listener pg opens 0.0.0.0:5432 to other machines; pass --yes") {
+		t.Fatalf("apply without --yes: exit %d, %v", ExitCode(err), err)
+	}
+	e.mustRun("gateway", "apply", "-f", file, "--yes")
+	if !e.f.gatewayApply.Confirmed {
+		t.Fatal("apply --yes was not confirmed")
 	}
 }
