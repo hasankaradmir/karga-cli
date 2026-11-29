@@ -64,7 +64,7 @@ func completeRevision(a *app, args []string) ([]string, cobra.ShellCompDirective
 // completeGatewayRevision offers the gateway settings revisions kept, newest first.
 func completeGatewayRevision(a *app, _ []string) ([]string, cobra.ShellCompDirective) {
 	return a.ask(func(ctx context.Context, b api.Backend) []string {
-		revs, _ := b.GatewayHistory(ctx)
+		revs, _ := b.ListGatewayHistory(ctx)
 		var out []string
 		for i := len(revs) - 1; i >= 0; i-- {
 			out = append(out, strconv.Itoa(revs[i].Revision)+"\t"+revs[i].Source)

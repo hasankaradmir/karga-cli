@@ -221,12 +221,12 @@ func (f *fake) Events(_ context.Context, req api.EventsRequest) ([]api.Operation
 	return f.ops, f.err
 }
 
-func (f *fake) GatewayRoutes(context.Context) ([]api.Exposed, error) { return f.exposed, f.err }
+func (f *fake) ListGatewayRoutes(context.Context) ([]api.Exposed, error) { return f.exposed, f.err }
 
-func (f *fake) GatewayHealth(context.Context) (api.State, error) { return f.health, f.err }
+func (f *fake) GetGatewayHealth(context.Context) (api.State, error) { return f.health, f.err }
 
-func (f *fake) GatewaySettings(context.Context) (api.Settings, map[string][]string, error) {
-	return f.settings, f.users, f.err
+func (f *fake) GetGatewaySettings(context.Context) (api.GatewaySettings, error) {
+	return api.GatewaySettings{Settings: f.settings, Users: f.users}, f.err
 }
 
 func (f *fake) DiffGateway(_ context.Context, doc api.GatewayDocument) (api.GatewayPlan, error) {
@@ -243,12 +243,12 @@ func (f *fake) ApplyGateway(_ context.Context, req api.GatewayApplyRequest) (api
 	return api.GatewayRevision{Revision: 7, Source: req.Source}, f.err
 }
 
-func (f *fake) ExportGateway(_ context.Context, req api.GatewayExportRequest) (api.GatewayDocument, error) {
+func (f *fake) GetGateway(_ context.Context, req api.GatewayGetRequest) (api.GatewayDocument, error) {
 	f.call("export " + strconv.Itoa(req.Revision))
 	return api.GatewayDocument{Content: []byte("apiVersion: karga.io/v1alpha1\nkind: Gateway\nspec:\n  accessLog: true\n")}, f.err
 }
 
-func (f *fake) GatewayHistory(context.Context) ([]api.GatewayRevision, error) {
+func (f *fake) ListGatewayHistory(context.Context) ([]api.GatewayRevision, error) {
 	return f.gatewayRevs, f.err
 }
 
