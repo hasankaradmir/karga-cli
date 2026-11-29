@@ -28,7 +28,7 @@ func newGatewayGetCmd(a *app) *cobra.Command {
 		Short: "Print the gateway settings in force (or revision N) as a document to edit and apply",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			doc, err := a.backend().ExportGateway(cmd.Context(), api.GatewayExportRequest{Revision: rev})
+			doc, err := a.backend().GetGateway(cmd.Context(), api.GatewayGetRequest{Revision: rev})
 			if err != nil {
 				return err
 			}
@@ -95,7 +95,7 @@ func newGatewayHistoryCmd(a *app) *cobra.Command {
 		Short: "List the gateway settings revisions kept (the last 10)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			revs, err := a.backend().GatewayHistory(cmd.Context())
+			revs, err := a.backend().ListGatewayHistory(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -124,7 +124,7 @@ func newGatewayRollbackCmd(a *app) *cobra.Command {
 					return usageError{fmt.Errorf("revision %q: want a number from karga gateway history", args[0])}
 				}
 			} else {
-				revs, err := s.GatewayHistory(cmd.Context())
+				revs, err := s.ListGatewayHistory(cmd.Context())
 				if err != nil {
 					return err
 				}
@@ -133,7 +133,7 @@ func newGatewayRollbackCmd(a *app) *cobra.Command {
 				}
 				n = revs[len(revs)-2].Revision
 			}
-			doc, err := s.ExportGateway(cmd.Context(), api.GatewayExportRequest{Revision: n})
+			doc, err := s.GetGateway(cmd.Context(), api.GatewayGetRequest{Revision: n})
 			if err != nil {
 				return err
 			}
@@ -210,7 +210,7 @@ func newGatewayEditCmd(a *app) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s := a.backend()
-			doc, err := s.ExportGateway(cmd.Context(), api.GatewayExportRequest{})
+			doc, err := s.GetGateway(cmd.Context(), api.GatewayGetRequest{})
 			if err != nil {
 				return err
 			}
