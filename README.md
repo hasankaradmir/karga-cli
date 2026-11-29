@@ -76,8 +76,10 @@ karga install cache examples/redis
 karga status cache
 karga exec cache redis -- redis-cli ping                       # nothing is reachable from the host
 
-# The host's administrator opens a tcp listener; the package exposes its Service on it.
-karga gateway listener add redis --port 16379 --protocol tcp
+# The host's administrator opens a tcp listener in the gateway document; the package exposes its
+# Service on it.
+karga gateway get > gateway.yaml                               # add: - {name: redis, port: 16379, protocol: tcp}
+karga gateway apply -f gateway.yaml
 karga upgrade cache examples/redis --set service.listener=redis --dry-run
 karga upgrade cache examples/redis --set service.listener=redis
 redis-cli -p 16379 ping                                        # through the gateway, on 127.0.0.1 only
@@ -121,9 +123,7 @@ logs). The state lives in karga-server's `KARGA_HOME` (`/var/lib/karga` for the 
 | `gateway get\|diff -f\|apply -f` | The gateway settings as a document you keep (kind `Gateway`): print, compare, apply as a new revision (a failed apply keeps the one in force) |
 | `gateway edit` | Edit the settings in force in your editor; problems reopen it; applies a revision |
 | `gateway history\|rollback [rev]` | The revisions applied (the last 10), and applying an earlier one again |
-| `gateway listener list\|add\|set\|remove` | The ports Services can be exposed on: `add <name> --port <port> --protocol tcp\|http\|https`; `set <name>` changes its timeouts, body and rate limits and PROXY protocol; a listener in use cannot be removed |
-| `gateway set listen <ip>[,<ip>]` | Where every listener binds (default `127.0.0.1`; `0.0.0.0` is every interface) |
-| `gateway set access-log on\|off` | Log every request and connection the gateway handles (off by default) |
+| `gateway listener list` | The ports Services can be exposed on, their options and who uses them; listeners, listen addresses and the access log change in the document |
 | `volume backup\|restore <release> <volume> <file>` | Copy a volume's files to a gzipped tar (its workloads stopped meanwhile; `--live` while they run), or replace them with one (`--merge`, `--no-restore-point`, `--from-other-volume`) |
 | `volume undo-restore <release> <volume>` | Put back the files a volume had before its last restore |
 | `completion bash\|zsh\|fish\|powershell` | Shell completion |
