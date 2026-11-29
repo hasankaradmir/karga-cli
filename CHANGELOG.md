@@ -40,6 +40,7 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- `karga events -f` follows karga-server's event stream instead of polling it.
 - The CLI names itself to karga-server (`User-Agent: karga/<version>`) and takes `$KARGA_SOCKET`
   through the SDK's `FromEnv`.
 - **API 6.0 (breaking):** a karga-server of API 5 is refused. Exit code 3 also means karga-server
