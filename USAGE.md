@@ -969,11 +969,11 @@ the client says the user agreed, so no client skips the question.
 | Exit code | Meaning |
 |---|---|
 | 0 | Done; `karga status`: the release is deployed and healthy |
-| 1 | Any other failure (`karga lint`: a package has errors; `karga reconcile`: a repair failed; a question answered no) |
+| 1 | Any other failure (`karga lint`: a package has errors; `karga reconcile`: a repair failed; a question answered no; Docker refused karga-server; a volume operation did its work but a workload did not get ready again) |
 | 2 | Wrong arguments, flags or subcommand, a confirmation needs `--yes`, or karga-server refused the request as given (an invalid name, package or values) |
-| 3 | karga-server is not running, did not answer in time, went away, or is too old for the request (another API major, or a field or endpoint it does not know) |
+| 3 | karga-server is not running, did not answer in time, went away, is too old for the request (another API major, or a field or endpoint it does not know), cannot reach Docker, or its socket refused your user |
 | 4 | The release, revision, resource or image does not exist |
-| 5 | Another operation holds the release, or it exists already |
+| 5 | Another operation holds the release, or it exists already; the message's hint says which (with `-o json` an error's `reason`: `locked`, `interrupted`, `exists`, `port-in-use`) |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
 | 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause` and `resume`: karga-server may have applied the change, and the message says how to check |
 | 125 | `karga exec` could not run the command (karga-server unavailable, no such release or workload); wrong arguments are still 2 |
