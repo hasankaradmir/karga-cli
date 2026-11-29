@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/version"
 )
 
 // Output formats: text for people (the default; "table" is an older name for it), json and yaml for
@@ -45,7 +46,9 @@ type app struct {
 }
 
 // backend is karga-server's client, on --socket (tests serve a fake there).
-func (a *app) backend() api.Remote { return api.NewClient(a.socket) }
+func (a *app) backend() api.Remote {
+	return api.NewClient(a.socket, api.WithUserAgent("karga/"+version.Current().Version))
+}
 
 // NewRootCmd builds the karga command tree.
 func NewRootCmd(stdout, stderr io.Writer) *cobra.Command {
@@ -114,12 +117,7 @@ func (a *app) setup(cmd *cobra.Command) error {
 	default:
 		return usageError{fmt.Errorf("invalid --log-format %q: must be text or json", a.logFormat)}
 	}
-	if a.socket == "" {
-		a.socket = api.DefaultSocket
-		if s := os.Getenv("KARGA_SOCKET"); s != "" {
-			a.socket = s
-		}
-	}
+	a.socket = api.NewClient(a.socket, api.FromEnv()).Socket() // the flag, else KARGA_SOCKET, else the default
 	a.log.Debug("karga-server", "socket", a.socket)
 	if a.requestTimeout > 0 && !untimed(cmd) {
 		ctx, cancel := context.WithTimeout(cmd.Context(), a.requestTimeout)
