@@ -211,6 +211,13 @@ func (f *fake) Resume(context.Context, api.ReleaseRequest) error {
 	return f.err
 }
 
+// followEvery is how often the fake's event stream looks again.
+var followEvery = 2 * time.Second
+
+func (f *fake) WatchEvents(ctx context.Context, req api.EventsRequest, send func(api.Operation) error) error {
+	return api.PollEvents(ctx, f, req, followEvery, send)
+}
+
 func (f *fake) Events(_ context.Context, req api.EventsRequest) ([]api.Operation, error) {
 	if f.eventsFn != nil {
 		return f.eventsFn(req)

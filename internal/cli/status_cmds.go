@@ -265,55 +265,33 @@ func newEventsCmd(a *app) *cobra.Command {
 }
 
 // eventRows renders operations for karga events; running ones show as such.
-// followEvery is how often events -f asks for news.
-var followEvery = 2 * time.Second
 
-// followEvents prints, every followEvery, the operations that began after those shown (ops), and
-// once more each one shown running when it has ended. It asks from the oldest one still running,
-// so one request has both; MaxEvents bounds it.
+// followEvents prints what karga-server's event stream sends after the operations shown (ops):
+// each one that begins, and once more each one shown running when it has ended.
 func (a *app) followEvents(ctx context.Context, s api.Backend, name string, ops []api.Operation) error {
-	running := map[int64]bool{}
-	var last int64
-	seen := func(ops []api.Operation) {
-		for _, op := range ops {
-			if op.Status == opRunning {
-				running[op.ID] = true
-			} else {
-				delete(running, op.ID)
-			}
-			last = max(last, op.ID)
+	shown := map[int64]api.OperationStatus{}
+	after := int64(0)
+	for _, op := range ops {
+		shown[op.ID] = op.Status
+		after = max(after, op.ID)
+	}
+	for _, op := range ops {
+		if op.Status == api.OperationRunning {
+			after = min(after, op.ID-1)
 		}
 	}
-	seen(ops)
-	return poll(ctx, followEvery, func(int) (bool, error) {
-		after := last
-		for id := range running {
-			after = min(after, id-1)
+	return s.WatchEvents(ctx, api.EventsRequest{Name: name, AfterID: after, Limit: api.MaxEvents}, func(op api.Operation) error {
+		if st, ok := shown[op.ID]; ok && st == op.Status {
+			return nil
 		}
-		more, err := s.Events(ctx, api.EventsRequest{Name: name, AfterID: after, Limit: api.MaxEvents})
-		if err != nil {
-			return false, err
-		}
-		slices.Reverse(more)
-		var news []api.Operation
-		for _, op := range more {
-			if op.ID > last || (running[op.ID] && op.Status != opRunning) {
-				news = append(news, op)
-			}
-		}
-		seen(news)
+		shown[op.ID] = op.Status
 		if a.structured() {
-			for _, op := range news {
-				if err := a.writeStreamed(op); err != nil {
-					return false, err
-				}
-			}
-			return false, nil
+			return a.writeStreamed(op)
 		}
-		for _, row := range eventRows(news) {
+		for _, row := range eventRows([]api.Operation{op}) {
 			_, _ = fmt.Fprintln(a.stdout, strings.Join(row, "  "))
 		}
-		return false, nil
+		return nil
 	})
 }
 
@@ -331,9 +309,6 @@ func poll(ctx context.Context, every time.Duration, fn func(n int) (done bool, e
 		}
 	}
 }
-
-// opRunning is the status of an operation that has not ended.
-const opRunning = "running"
 
 func eventRows(ops []api.Operation) [][]string {
 	var rows [][]string
