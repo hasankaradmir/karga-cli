@@ -1,0 +1,53 @@
+{
+  "release": {
+    "name": "r",
+    "package": "shop",
+    "version": "1.0.0",
+    "revision": 3,
+    "status": "deployed",
+    "createdAt": "0001-01-01T00:00:00Z",
+    "updatedAt": "2026-11-18T09:30:00Z"
+  },
+  "resources": [
+    {
+      "kind": "Workload",
+      "name": "web",
+      "runtimeName": "r-web",
+      "revision": 3,
+      "desired": "applied",
+      "actual": "running",
+      "health": "healthy",
+      "restarts": 4
+    },
+    {
+      "kind": "Workload",
+      "name": "worker",
+      "runtimeName": "r-worker",
+      "revision": 3,
+      "desired": "applied",
+      "actual": "running",
+      "health": "starting"
+    },
+    {
+      "kind": "Service",
+      "name": "web",
+      "runtimeName": "r-karga-proxy",
+      "revision": 3,
+      "desired": "applied",
+      "actual": "routed",
+      "backend": "karga-web-r3"
+    },
+    {
+      "kind": "Volume",
+      "name": "data",
+      "runtimeName": "r-data",
+      "revision": 2,
+      "desired": "applied",
+      "actual": "present"
+    }
+  ],
+  "reconcile": {
+    "last": "2026-11-18T09:30:00Z",
+    "status": "succeeded"
+  }
+}

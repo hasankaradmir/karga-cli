@@ -1,0 +1,17 @@
+{
+  "gateway": {
+    "container": "running",
+    "ready": true,
+    "listen": null,
+    "accessLog": false
+  },
+  "routes": [
+    {
+      "listener": "https:443",
+      "route": "shop.example.com/",
+      "release": "r",
+      "service": "web:80",
+      "upstream": "127.0.0.1:41000"
+    }
+  ]
+}

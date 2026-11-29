@@ -100,6 +100,24 @@ func TestGoldenOutput(t *testing.T) {
 		{"volume-restore", func(*fake) {}, []string{"volume", "restore", "r", "data", "in.tgz", "--yes"}},
 		{"volume-restore-no-point", func(*fake) {}, []string{"volume", "restore", "r", "data", "in.tgz", "--yes", "--no-restore-point"}},
 		{"volume-undo-restore", func(*fake) {}, []string{"volume", "undo-restore", "r", "data", "--yes"}},
+		{"rollback", func(f *fake) { f.result = installed() }, []string{"rollback", "r", "1"}},
+		{"template", func(*fake) {}, []string{"template", "r", demo}},
+		{"lint", func(*fake) {}, []string{"lint", demo}},
+		{"show-values", func(*fake) {}, []string{"show", "values", demo}},
+		{"gateway-get", func(*fake) {}, []string{"gateway", "get"}},
+		// The JSON and YAML shapes are the API's views, stable within a major (USAGE.md).
+		{"list-json", func(f *fake) {
+			f.releases = []api.Release{{Name: "web", Status: api.StatusDeployed, CurrentRevision: 2, PackageName: "shop", PackageVersion: "1.1.0", UpdatedAt: at}}
+		}, []string{"list", "-o", "json"}},
+		{"status-json", func(f *fake) { f.status = status }, []string{"status", "r", "-o", "json"}},
+		{"history-yaml", func(f *fake) { f.history = history }, []string{"history", "r", "-o", "yaml"}},
+		{"events-json", func(f *fake) { f.ops = ops }, []string{"events", "r", "-o", "json"}},
+		{"get-values-json", func(*fake) {}, []string{"get", "values", "r", "-o", "json"}},
+		{"gateway-status-json", func(f *fake) {
+			f.health = api.State{Container: "running", Ready: true}
+			f.exposed = []api.Exposed{{Listener: "https:443", Route: "shop.example.com/", Release: "r", Service: "web:80", Upstream: "127.0.0.1:41000"}}
+		}, []string{"gateway", "status", "-o", "json"}},
+		{"upgrade-yaml", func(f *fake) { f.result = installed() }, []string{"upgrade", "r", demo, "-o", "yaml"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

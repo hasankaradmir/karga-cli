@@ -40,6 +40,9 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- Golden files pin the JSON and YAML output of `list`, `status`, `history`, `events`, `get values`,
+  `gateway status` and `upgrade` (USAGE.md promises their shape within an API major), and the text of
+  `rollback`, `template`, `lint`, `show values` and `gateway get`.
 - `karga events -f` follows karga-server's event stream instead of polling it.
 - The CLI names itself to karga-server (`User-Agent: karga/<version>`) and takes `$KARGA_SOCKET`
   through the SDK's `FromEnv`.
