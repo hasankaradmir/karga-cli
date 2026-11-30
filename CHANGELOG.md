@@ -40,6 +40,8 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- `karga upgrade` with nothing to change says `Release "r" has no changes` (revision N stays) and
+  makes no revision; `--force` makes one anyway.
 - Golden files pin the JSON and YAML output of `list`, `status`, `history`, `events`, `get values`,
   `gateway status` and `upgrade` (USAGE.md promises their shape within an API major), and the text of
   `rollback`, `template`, `lint`, `show values` and `gateway get`.

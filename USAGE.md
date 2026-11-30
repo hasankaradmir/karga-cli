@@ -274,7 +274,10 @@ $ karga install db examples/postgres -f prod.yaml --set service.listener=pg --se
 - Maps merge key by key; a list replaces the default list as a whole (`-f` with `hosts: [a]`
   leaves only `a`). An index edits the list instead: `--set hosts[1]=b` keeps `hosts[0]`.
 - `upgrade` starts from the package defaults; add `--reuse-values` to keep the last revision's
-  overrides and change only what you pass.
+  overrides and change only what you pass. An upgrade with the package and values the release
+  already runs, and nothing to put back on the host, makes no revision (`has no changes`); one
+  that finds something gone (a removed container) puts it back as a new revision. `--force`
+  makes one anyway.
 
 Values are checked against the package's schema before anything happens:
 
