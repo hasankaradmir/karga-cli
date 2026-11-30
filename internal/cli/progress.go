@@ -36,9 +36,9 @@ func newProgressPrinter(w io.Writer) *progressPrinter {
 func (p *progressPrinter) event(ev api.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	line := fmt.Sprintf("[%4s] %s %s: %s", time.Since(p.start).Round(time.Second), strings.ToLower(ev.Kind), ev.Name, ev.Detail)
+	line := fmt.Sprintf("[%4s] %s %s: %s", time.Since(p.start).Round(time.Second), strings.ToLower(string(ev.Kind)), ev.Name, ev.Detail)
 	if ev.Phase == api.PhaseDone {
-		line = fmt.Sprintf("[%4s] %s %s: %s done", time.Since(p.start).Round(time.Second), strings.ToLower(ev.Kind), ev.Name, ev.Detail)
+		line = fmt.Sprintf("[%4s] %s %s: %s done", time.Since(p.start).Round(time.Second), strings.ToLower(string(ev.Kind)), ev.Name, ev.Detail)
 	}
 	line = Printable(line)
 	if !p.tty {

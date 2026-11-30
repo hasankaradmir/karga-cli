@@ -22,7 +22,7 @@ import (
 )
 
 func installed() *api.Result {
-	return &api.Result{Release: "r", Revision: 2, From: 1, Status: api.StatusDeployed,
+	return &api.Result{Release: "r", Revision: 2, From: 1, Status: api.ReleaseDeployed,
 		Plan: api.Plan{Changes: []api.Change{
 			{Kind: "Workload", Name: "web", Action: api.ActionUpdate, Strategy: "replace",
 				Fields: []api.FieldChange{{Path: "spec.image", Old: `"nginx:1"`, New: `"nginx:2"`}}},
@@ -112,7 +112,7 @@ func TestProgressAndErrors(t *testing.T) {
 func TestStatusTable(t *testing.T) {
 	e := newCLIEnv(t)
 	e.f.status = &api.StatusReport{
-		Release: api.Release{Name: "r", Status: api.StatusDeployed, CurrentRevision: 3, PackageName: "shop", PackageVersion: "1.0.0", UpdatedAt: time.Now()},
+		Release: api.Release{Name: "r", Status: api.ReleaseDeployed, CurrentRevision: 3, PackageName: "shop", PackageVersion: "1.0.0", UpdatedAt: time.Now()},
 		Resources: []api.ResourceStatus{
 			{Kind: "Workload", Name: "web", RuntimeName: "r-web", Revision: 3, Desired: "applied", Actual: "running", Health: "healthy", Restarts: 4, OOMKilled: true},
 			{Kind: "Service", Name: "web", RuntimeName: "r-karga-proxy", Revision: 3, Desired: "applied", Actual: "routed", Backend: "karga-web-r3"},
@@ -139,7 +139,7 @@ func TestStatusTable(t *testing.T) {
 
 func TestColorsAlignTables(t *testing.T) {
 	e := newCLIEnv(t)
-	e.f.releases = []api.Release{{Name: "web", Status: api.StatusDeployed, CurrentRevision: 1}, {Name: "db", Status: api.StatusFailed, CurrentRevision: 2}}
+	e.f.releases = []api.Release{{Name: "web", Status: api.ReleaseDeployed, CurrentRevision: 1}, {Name: "db", Status: api.ReleaseFailed, CurrentRevision: 2}}
 	plain := e.mustRun("list", "--color", "never")
 	colored := e.mustRun("list", "--color", "always")
 	if !strings.Contains(colored, "\x1b[") {
@@ -266,7 +266,7 @@ func TestStreams(t *testing.T) {
 
 func TestGatewayCommands(t *testing.T) {
 	e := newCLIEnv(t)
-	e.f.health = api.State{Container: "running", Ready: true, Version: "1.36.13", Listen: []string{"127.0.0.1"}}
+	e.f.health = api.GatewayState{Container: "running", Ready: true, Version: "1.36.13", Listen: []string{"127.0.0.1"}}
 	e.f.exposed = []api.Exposed{{Listener: "http:80", Route: "shop.local/", Release: "shop", Service: "web:80", Upstream: "127.0.0.1:4001"}}
 	out := e.mustRun("gateway", "status")
 	for _, want := range []string{"running, ready (Envoy 1.36.13)", "Listen:     127.0.0.1", "Access log: off", "http:80", "shop.local/", "127.0.0.1:4001"} {
@@ -274,12 +274,12 @@ func TestGatewayCommands(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	e.f.health = api.State{Container: "missing", Listen: []string{"127.0.0.1"}}
+	e.f.health = api.GatewayState{Container: "missing", Listen: []string{"127.0.0.1"}}
 	e.f.exposed = nil
 	if out := e.mustRun("gateway", "status", "-o", "json"); !strings.Contains(out, `"routes": []`) {
 		t.Fatalf("json:\n%s", out)
 	}
-	e.f.settings = api.Settings{Listen: []string{"127.0.0.1"}, Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: api.ProtocolHTTP}, {Name: "https", Port: 443, Protocol: api.ProtocolHTTPS}}}
+	e.f.settings = api.GatewayConfig{Listen: []string{"127.0.0.1"}, Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: api.ProtocolHTTP}, {Name: "https", Port: 443, Protocol: api.ProtocolHTTPS}}}
 	e.f.users = map[string][]string{"http": {"shop/web"}}
 	e.f.settings.Listeners[0].RateLimit = "100/s"
 	if out := e.mustRun("gateway", "listener", "list"); !strings.Contains(out, "http   80    http      rate-limit=100/s  shop/web") {
@@ -343,7 +343,7 @@ func TestDynamicCompletion(t *testing.T) {
 	e.f.releases = []api.Release{{Name: "redis1"}, {Name: "web1"}}
 	e.f.applied = []api.AppliedResource{{Kind: "Workload", Name: "api"}, {Kind: "Workload", Name: "web"}, {Kind: "Volume", Name: "data"}}
 	e.f.history = []api.Revision{{Number: 1, Status: api.RevisionDeployed}, {Number: 2, Status: api.RevisionDeployed}}
-	e.f.settings = api.Settings{Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: "http"}, {Name: "pg", Port: 15432, Protocol: "tcp"}}}
+	e.f.settings = api.GatewayConfig{Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: "http"}, {Name: "pg", Port: 15432, Protocol: "tcp"}}}
 	e.f.gatewayRevs = []api.GatewayRevision{{Revision: 1, Source: "listener add http"}, {Revision: 2, Source: "apply"}}
 	for _, tc := range []struct {
 		args []string
@@ -382,7 +382,7 @@ func TestExitCodes(t *testing.T) {
 		_, err := e.run(args...)
 		return ExitCode(err)
 	}
-	e.f.status = &api.StatusReport{Release: api.Release{Name: "r", Status: api.StatusDeployed},
+	e.f.status = &api.StatusReport{Release: api.Release{Name: "r", Status: api.ReleaseDeployed},
 		Resources: []api.ResourceStatus{{Kind: "Workload", Name: "web", Desired: "applied", Actual: "running", Health: "healthy"}}}
 	if c := code("status", "r"); c != 0 {
 		t.Fatalf("healthy status: %d", c)
@@ -473,7 +473,7 @@ func TestConfirmations(t *testing.T) {
 // Every command speaks json and yaml; streams write one document per item.
 func TestStructuredOutput(t *testing.T) {
 	e := newCLIEnv(t)
-	e.f.status = &api.StatusReport{Release: api.Release{Name: "r", Status: api.StatusDeployed}}
+	e.f.status = &api.StatusReport{Release: api.Release{Name: "r", Status: api.ReleaseDeployed}}
 	e.f.ops = []api.Operation{{ID: 2, Release: "r", Type: "upgrade"}, {ID: 1, Release: "r", Type: "install"}}
 	for _, args := range [][]string{
 		{"pause", "r"}, {"resume", "r"}, {"uninstall", "r", "--yes"},

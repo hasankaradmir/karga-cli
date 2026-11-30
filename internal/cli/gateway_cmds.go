@@ -150,7 +150,7 @@ func newListenerListCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			settings, users := gs.Settings, gs.Users
+			settings, users := gs.Config, gs.Users
 			v := map[string]any{"listen": settings.Listen, "listeners": settings.Listeners, "users": users}
 			return showTable(a, v, settings.Listeners, "NAME\tPORT\tPROTOCOL\tOPTIONS\tSERVICES", func(_ int, l api.Listener) []string {
 				return []string{l.Name, strconv.Itoa(l.Port), string(l.Protocol), optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}

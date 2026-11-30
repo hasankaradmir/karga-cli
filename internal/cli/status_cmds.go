@@ -126,7 +126,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		if x.Kind == resource.KindWorkload || x.Kind == api.KindProxy {
 			restarts = strconv.Itoa(x.Restarts)
 		}
-		rows = append(rows, []string{x.Kind, x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health})
+		rows = append(rows, []string{string(x.Kind), x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health})
 	}
 	if err := a.table("KIND\tNAME\tRUNTIME NAME\tREVISION\tDESIRED\tACTUAL\tRESTARTS\tHEALTH/BACKEND", rows); err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 			default:
 				_, err = fmt.Fprintf(a.stdout, "Release %q repaired:\n", res.Release)
 				for _, st := range res.Actions {
-					line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(st.Kind), st.Name, st.Status)
+					line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
 					if st.Error != "" {
 						line += " (" + Printable(st.Error) + ")"
 					}
@@ -317,7 +317,7 @@ func eventRows(ops []api.Operation) [][]string {
 		if what == "" {
 			var parts []string
 			for _, st := range op.Steps {
-				parts = append(parts, st.Action+" "+strings.ToLower(st.Kind)+" "+st.Name)
+				parts = append(parts, st.Action+" "+strings.ToLower(string(st.Kind))+" "+st.Name)
 			}
 			what = strings.Join(parts, ", ")
 		}

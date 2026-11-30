@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+	"github.com/hasankaradmir/karga-sdk/resource"
 )
 
 type commonFlags struct {
@@ -79,7 +80,7 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 		if c.Action == api.ActionUnchanged {
 			continue
 		}
-		line := fmt.Sprintf("  %s %s %s", c.Action, strings.ToLower(c.Kind), c.Name)
+		line := fmt.Sprintf("  %s %s %s", c.Action, strings.ToLower(string(c.Kind)), c.Name)
 		if c.Strategy != "" {
 			line += " (" + c.Label() + ")"
 		}
@@ -138,7 +139,7 @@ func addStrategyFlag(cmd *cobra.Command, strategy *string) {
 
 // validStrategy checks --strategy before the package is packed and sent.
 func validStrategy(s string) error {
-	if err := api.ValidateStrategy(s); err != nil {
+	if err := resource.ValidateStrategy(resource.Strategy(s)); err != nil {
 		return usageError{fmt.Errorf("invalid --%w", err)}
 	}
 	return nil
@@ -165,7 +166,7 @@ func newUpgradeCmd(a *app) *cobra.Command {
 			opts, progress, done := a.optionsFor(cmd, common)
 			req := api.UpgradeRequest{
 				CommonOptions: opts, Name: args[0], Package: args[1], Values: values,
-				ReuseValues: reuse, Install: install, Strategy: strategy,
+				ReuseValues: reuse, Install: install, Strategy: resource.Strategy(strategy),
 			}
 			if err := a.confirm(cmd, req.Risk(), &req.Confirmed); err != nil {
 				return err
@@ -204,7 +205,7 @@ func newRollbackCmd(a *app) *cobra.Command {
 			}
 			s := a.backend()
 			opts, progress, done := a.optionsFor(cmd, common)
-			req := api.RollbackRequest{CommonOptions: opts, Name: args[0], Revision: rev, Strategy: strategy}
+			req := api.RollbackRequest{CommonOptions: opts, Name: args[0], Revision: rev, Strategy: resource.Strategy(strategy)}
 			if err := a.confirm(cmd, req.Risk(), &req.Confirmed); err != nil {
 				return err
 			}

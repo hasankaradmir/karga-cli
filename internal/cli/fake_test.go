@@ -39,8 +39,8 @@ type fake struct {
 	backup      string
 	exitCode    int
 	exposed     []api.Exposed
-	health      api.State
-	settings    api.Settings
+	health      api.GatewayState
+	settings    api.GatewayConfig
 	gatewayPlan api.GatewayPlan
 	gatewayRevs []api.GatewayRevision
 	gatewayDiff func(content string) api.GatewayPlan
@@ -110,7 +110,7 @@ func (f *fake) Uninstall(_ context.Context, req api.UninstallRequest) (*api.Resu
 	if f.result != nil {
 		return f.result, f.err
 	}
-	return &api.Result{Release: req.Name, DryRun: req.DryRun, Status: api.StatusUninstalled}, f.err
+	return &api.Result{Release: req.Name, DryRun: req.DryRun, Status: api.ReleaseUninstalled}, f.err
 }
 
 func (f *fake) List(ctx context.Context) ([]api.Release, error) {
@@ -230,10 +230,10 @@ func (f *fake) Events(_ context.Context, req api.EventsRequest) ([]api.Operation
 
 func (f *fake) ListGatewayRoutes(context.Context) ([]api.Exposed, error) { return f.exposed, f.err }
 
-func (f *fake) GetGatewayHealth(context.Context) (api.State, error) { return f.health, f.err }
+func (f *fake) GetGatewayHealth(context.Context) (api.GatewayState, error) { return f.health, f.err }
 
 func (f *fake) GetGatewaySettings(context.Context) (api.GatewaySettings, error) {
-	return api.GatewaySettings{Settings: f.settings, Users: f.users}, f.err
+	return api.GatewaySettings{Config: f.settings, Users: f.users}, f.err
 }
 
 func (f *fake) DiffGateway(_ context.Context, doc api.GatewayDocument) (api.GatewayPlan, error) {

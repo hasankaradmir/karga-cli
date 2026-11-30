@@ -237,7 +237,7 @@ func newDiffCmd(a *app) *cobra.Command {
 				b.WriteString("  no differences\n")
 			}
 			for _, r := range d.Resources {
-				fmt.Fprintf(&b, "  %s %s %s\n", actionSymbol[r.Action], strings.ToUpper(r.Kind), r.Name)
+				fmt.Fprintf(&b, "  %s %s %s\n", actionSymbol[r.Action], strings.ToUpper(string(r.Kind)), r.Name)
 				fields(r.Fields, "      ")
 			}
 			_, err = io.WriteString(a.stdout, b.String())

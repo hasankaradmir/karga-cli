@@ -37,7 +37,7 @@ func TestGoldenOutput(t *testing.T) {
 			{Kind: "Volume", Name: "cache", Action: api.ActionCreate},
 		}}
 	status := &api.StatusReport{
-		Release: api.Release{Name: "r", Status: api.StatusDeployed, CurrentRevision: 3, PackageName: "shop", PackageVersion: "1.0.0", UpdatedAt: at},
+		Release: api.Release{Name: "r", Status: api.ReleaseDeployed, CurrentRevision: 3, PackageName: "shop", PackageVersion: "1.0.0", UpdatedAt: at},
 		Resources: []api.ResourceStatus{
 			{Kind: "Workload", Name: "web", RuntimeName: "r-web", Revision: 3, Desired: "applied", Actual: "running", Health: "healthy", Restarts: 4},
 			{Kind: "Workload", Name: "worker", RuntimeName: "r-worker", Revision: 3, Desired: "applied", Actual: "running", Health: "starting"},
@@ -61,18 +61,18 @@ func TestGoldenOutput(t *testing.T) {
 		{"install-dry-run-verbose", func(f *fake) { r := installed(); r.DryRun = true; f.result = r }, []string{"install", "r", demo, "--dry-run", "--verbose"}},
 		{"upgrade", func(f *fake) { f.result = installed() }, []string{"upgrade", "r", demo}},
 		{"upgrade-no-changes", func(f *fake) {
-			f.result = &api.Result{Release: "r", Revision: 2, From: 2, NoOp: true, Status: api.StatusDeployed}
+			f.result = &api.Result{Release: "r", Revision: 2, From: 2, NoOp: true, Status: api.ReleaseDeployed}
 		}, []string{"upgrade", "r", demo}},
 		{"uninstall-dry-run", func(f *fake) {
-			f.result = &api.Result{Release: "r", Revision: 3, From: 3, DryRun: true, Status: api.StatusDeployed, Plan: api.Plan{Changes: []api.Change{
+			f.result = &api.Result{Release: "r", Revision: 3, From: 3, DryRun: true, Status: api.ReleaseDeployed, Plan: api.Plan{Changes: []api.Change{
 				{Kind: "Workload", Name: "web", Action: api.ActionDelete}, {Kind: "Volume", Name: "data", Action: api.ActionDelete}}}}
 		}, []string{"uninstall", "r", "--dry-run"}},
 		{"status", func(f *fake) { f.status = status }, []string{"status", "r"}},
 		{"list", func(f *fake) {
 			f.releases = []api.Release{
-				{Name: "web", Status: api.StatusDeployed, CurrentRevision: 2, PackageName: "shop", PackageVersion: "1.1.0", UpdatedAt: at},
-				{Name: "db", Status: api.StatusFailed, CurrentRevision: 1, PackageName: "postgres", PackageVersion: "16.4.0", UpdatedAt: at},
-				{Name: "old", Status: api.StatusUnreadable},
+				{Name: "web", Status: api.ReleaseDeployed, CurrentRevision: 2, PackageName: "shop", PackageVersion: "1.1.0", UpdatedAt: at},
+				{Name: "db", Status: api.ReleaseFailed, CurrentRevision: 1, PackageName: "postgres", PackageVersion: "16.4.0", UpdatedAt: at},
+				{Name: "old", Status: api.ReleaseUnreadable},
 			}
 		}, []string{"list"}},
 		{"history", func(f *fake) { f.history = history }, []string{"history", "r"}},
@@ -80,7 +80,7 @@ func TestGoldenOutput(t *testing.T) {
 		{"diff", func(f *fake) { f.diff = diff }, []string{"diff", "r", "1", "2"}},
 		{"events", func(f *fake) { f.ops = ops }, []string{"events", "r"}},
 		{"gateway-status", func(f *fake) {
-			f.health = api.State{Container: "running", Ready: true}
+			f.health = api.GatewayState{Container: "running", Ready: true}
 			f.exposed = []api.Exposed{{Listener: "https:443", Route: "shop.example.com/", Release: "r", Service: "web:80", Upstream: "127.0.0.1:41000"}}
 		}, []string{"gateway", "status"}},
 		{"reconcile", func(f *fake) {
@@ -90,7 +90,7 @@ func TestGoldenOutput(t *testing.T) {
 				GaveUp: map[string]string{"Workload/worker": "boom"}}
 		}, []string{"reconcile", "r"}},
 		{"gateway-listener-list", func(f *fake) {
-			f.settings = api.Settings{Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: "http"}, {Name: "pg", Port: 15432, Protocol: "tcp"}}}
+			f.settings = api.GatewayConfig{Listeners: []api.Listener{{Name: "http", Port: 80, Protocol: "http"}, {Name: "pg", Port: 15432, Protocol: "tcp"}}}
 			f.users = map[string][]string{"http": {"shop/web", "blog/web"}}
 		}, []string{"gateway", "listener", "list"}},
 		{"gateway-history", func(f *fake) {
@@ -110,14 +110,14 @@ func TestGoldenOutput(t *testing.T) {
 		{"gateway-get", func(*fake) {}, []string{"gateway", "get"}},
 		// The JSON and YAML shapes are the API's views, stable within a major (USAGE.md).
 		{"list-json", func(f *fake) {
-			f.releases = []api.Release{{Name: "web", Status: api.StatusDeployed, CurrentRevision: 2, PackageName: "shop", PackageVersion: "1.1.0", UpdatedAt: at}}
+			f.releases = []api.Release{{Name: "web", Status: api.ReleaseDeployed, CurrentRevision: 2, PackageName: "shop", PackageVersion: "1.1.0", UpdatedAt: at}}
 		}, []string{"list", "-o", "json"}},
 		{"status-json", func(f *fake) { f.status = status }, []string{"status", "r", "-o", "json"}},
 		{"history-yaml", func(f *fake) { f.history = history }, []string{"history", "r", "-o", "yaml"}},
 		{"events-json", func(f *fake) { f.ops = ops }, []string{"events", "r", "-o", "json"}},
 		{"get-values-json", func(*fake) {}, []string{"get", "values", "r", "-o", "json"}},
 		{"gateway-status-json", func(f *fake) {
-			f.health = api.State{Container: "running", Ready: true}
+			f.health = api.GatewayState{Container: "running", Ready: true}
 			f.exposed = []api.Exposed{{Listener: "https:443", Route: "shop.example.com/", Release: "r", Service: "web:80", Upstream: "127.0.0.1:41000"}}
 		}, []string{"gateway", "status", "-o", "json"}},
 		{"upgrade-yaml", func(f *fake) { f.result = installed() }, []string{"upgrade", "r", demo, "-o", "yaml"}},
