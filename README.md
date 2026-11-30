@@ -56,9 +56,9 @@ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-cli/master/scri
 ```
 
 The CLI finds the server's socket at `/run/karga/karga.sock`, or at `--socket` / `KARGA_SOCKET`.
-Without the server every command but `create`, `lint`, `template`, `show`, `completion` and
-`version` stops with `karga-agent is not running`. The CLI and the server work together when they
-speak the same API version (`karga version` shows both).
+Without the server every command but `create`, `lint`, `template`, `show` and `completion` stops
+with `karga-agent is not running`. The API has no version: build the CLI and the server with the
+same karga-sdk.
 
 Without a published release, `make dist` in both repositories builds the release archives and the
 same scripts install them ([USAGE.md, "From source"](USAGE.md#from-source)); `make build` alone
@@ -106,7 +106,6 @@ logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the s
 | `lint <package>...` | Validate `Package.yaml`, values and schema, render and check every resource |
 | `template <release> <package>` | Render locally; Secret and writeOnly values are shown as `<redacted>` unless `--show-secrets` |
 | `show package\|values\|readme <package>` | Show package metadata, default values or README |
-| `version` | Versions of karga and karga-agent and their API version (exit code 3 if they do not work together) |
 | `reconcile <release>` | Repair now: bring what runs back to the current revision (karga-agent also does it on its own) |
 | `pause\|resume <release>` | Stop or restart karga-agent's repairs of a release (maintenance) |
 | `events [release]` | Commands and repairs, oldest first (`-f` follows, `-n` how many) |

@@ -5,6 +5,12 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Removed (breaking)
+- **`karga version`** is gone, with the API version it compared: the API has no version (D50).
+  Build karga and karga-agent with the same karga-sdk; a request karga-agent does not know stops
+  with `build karga and karga-agent with the same karga-sdk` (exit code 3). The User-Agent is
+  `karga`.
+
 ### Changed (names)
 - **karga-server is now karga-agent**: `karga version` names it (`karga-agent v… (API …)`), and so
   do the messages (`karga-agent is not running … systemctl start karga-agent`) and the docs. The

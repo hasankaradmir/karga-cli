@@ -425,7 +425,7 @@ func TestExitCodes(t *testing.T) {
 	if c := code("list"); c != ExitConflict {
 		t.Fatalf("conflict: %d", c)
 	}
-	e.f.err = fmt.Errorf("%w: karga-agent (API 2.0) does not know field x; upgrade karga-agent", api.ErrIncompatible)
+	e.f.err = fmt.Errorf("%w: karga-agent does not know request field x; build karga and karga-agent with the same karga-sdk", api.ErrIncompatible)
 	if c := code("list"); c != ExitUnavailable {
 		t.Fatalf("incompatible: %d", c)
 	}

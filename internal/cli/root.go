@@ -15,7 +15,6 @@ import (
 	"github.com/hasankaradmir/karga-sdk/api"
 
 	"github.com/hasankaradmir/karga-cli/internal/output"
-	"github.com/hasankaradmir/karga-cli/internal/version"
 )
 
 // Output formats: text for people (the default; "table" is an older name for it), json and yaml for
@@ -47,8 +46,8 @@ type app struct {
 }
 
 // backend is karga-agent's client, on --socket (tests serve a fake there).
-func (a *app) backend() api.Remote {
-	return api.NewClient(a.socket, api.WithUserAgent("karga/"+version.Current().Version))
+func (a *app) backend() api.Backend {
+	return api.NewClient(a.socket, api.WithUserAgent("karga"))
 }
 
 // NewRootCmd builds the karga command tree.
@@ -72,7 +71,7 @@ func NewRootCmd(stdout, stderr io.Writer) *cobra.Command {
 
 	addGlobalFlags(a, root)
 
-	root.AddCommand(newVersionCmd(a), newCreateCmd(a), newTemplateCmd(a), newLintCmd(a), newShowCmd(a),
+	root.AddCommand(newCreateCmd(a), newTemplateCmd(a), newLintCmd(a), newShowCmd(a),
 		newInstallCmd(a), newUpgradeCmd(a), newRollbackCmd(a), newUninstallCmd(a),
 		newHistoryCmd(a), newListCmd(a), newStatusCmd(a), newGetCmd(a), newGatewayCmd(a), newLogsCmd(a), newVolumeCmd(a), newExecCmd(a), newDiffCmd(a))
 	root.AddCommand(newReconcileCmds(a)...)
