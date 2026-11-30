@@ -6,6 +6,12 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Removed (breaking)
+- **No build version and no releases** (D50): the build-time version (`internal/version`,
+  `-ldflags -X`), GoReleaser and the release workflow are gone. `make dist` names the archives
+  `karga_<os>_<arch>.tar.gz`; `scripts/install.sh` installs only from `KARGA_DOWNLOAD_URL`
+  (required: `file://<repo>/dist` or a URL serving it) after checking `checksums.txt`;
+  `KARGA_VERSION`, the latest-release lookup and the cosign signature check
+  (`KARGA_SKIP_SIGNATURE`) are gone. USAGE's install section is now "From source".
 - **`karga version`** is gone, with the API version it compared: the API has no version (D50).
   Build karga and karga-agent with the same karga-sdk; a request karga-agent does not know stops
   with `build karga and karga-agent with the same karga-sdk` (exit code 3). The User-Agent is

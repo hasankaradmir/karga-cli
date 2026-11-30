@@ -40,19 +40,16 @@ only lints and renders packages).
 
 ## Install
 
-karga-agent first, on the Linux host it manages (a systemd service; see its
-[README](https://github.com/hasankaradmir/karga-agent#install)):
+There are no releases yet: both are built from source and installed with their scripts, which
+check the archives against `checksums.txt`. karga-agent first, on the Linux host it manages (a
+systemd service; see its [README](https://github.com/hasankaradmir/karga-agent#install)), then the
+CLI (Linux or macOS, amd64 or arm64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-agent/master/scripts/install.sh | sh
-sudo usermod -aG karga $USER      # then log in again: members of the karga group may use karga
-```
-
-Then the CLI (Linux or macOS, amd64 or arm64), checked against the release checksums:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-cli/master/scripts/install.sh | sh
-# KARGA_VERSION=v0.1.0 picks a version, KARGA_BIN_DIR another directory (default /usr/local/bin)
+git clone https://github.com/hasankaradmir/karga-cli && cd karga-cli
+make dist                         # dist/karga_<os>_<arch>.tar.gz and checksums.txt
+KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
+# KARGA_BIN_DIR another directory (default /usr/local/bin)
 ```
 
 The CLI finds the server's socket at `/run/karga/karga.sock`, or at `--socket` / `KARGA_SOCKET`.
@@ -60,9 +57,7 @@ Without the server every command but `create`, `lint`, `template`, `show` and `c
 with `karga-agent is not running`. The API has no version: build the CLI and the server with the
 same karga-sdk.
 
-Without a published release, `make dist` in both repositories builds the release archives and the
-same scripts install them ([USAGE.md, "From source"](USAGE.md#from-source)); `make build` alone
-produces `bin/karga`. Shell completion: `karga completion
+[USAGE.md, "From source"](USAGE.md#from-source) shows both; `make build` alone produces `bin/karga`. Shell completion: `karga completion
 bash|zsh|fish`. The examples below use the packages in karga-sdk's
 [`examples/`](https://github.com/hasankaradmir/karga-sdk/tree/master/examples).
 
@@ -300,9 +295,8 @@ The CLI is a driving adapter of karga-agent's API: `internal/cli` holds the comm
 confirmation, exit codes), `internal/output` how answers are shown (tables, colored states, JSON and
 YAML, plans); `output` knows no command (depguard).
 
-Releases: add the version to `CHANGELOG.md`, then `git tag vX.Y.Z && git push --tags`; the release
-workflow builds the binaries with GoReleaser and creates a draft GitHub release with the changelog
-section as notes; publish it to make it the latest release.
+There are no releases or versions until the first release (D50): changes go under `Unreleased`
+in `CHANGELOG.md`, and `make dist` builds the archives the install script takes.
 
 Documentation:
 
