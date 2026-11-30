@@ -56,52 +56,33 @@ Where things live:
 - The CLI: Linux or macOS. On macOS it writes, lints and renders packages; to manage a server, run
   karga on its host (`ssh host karga ...`).
 
-### From a release
-
-karga-agent and the CLI are released from their own repositories
-([karga-agent](https://github.com/hasankaradmir/karga-agent), [karga](https://github.com/hasankaradmir/karga-cli)).
-Each install script checks the archive against the release checksums:
-
-```console
-$ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-agent/master/scripts/install.sh | sh
-karga-agent v0.1.0 installed to /usr/local/bin/karga-agent
-karga-agent is running; add users to the karga group to use karga: sudo usermod -aG karga $USER
-$ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-cli/master/scripts/install.sh | sh
-karga v0.1.1 installed to /usr/local/bin/karga
-$ sudo usermod -aG karga $USER          # log in again afterwards
-```
-
-`KARGA_VERSION=v0.1.0` picks a version, `KARGA_BIN_DIR=~/bin` another directory. Without the
-scripts: download `karga-agent_0.1.0_linux_amd64.tar.gz` and `karga_0.1.0_linux_amd64.tar.gz`
-from the releases pages, then install `karga-agent`, `deploy/systemd/karga-agent.service` and
-`karga` from the archives.
-
 ### From source
 
-Without a published release, build the same archives from the repositories and install them with
-the same scripts. Build where Go 1.27 is installed (the server host, or another machine), then
-run the scripts on the server host:
+karga-agent and the CLI are built from their own repositories
+([karga-agent](https://github.com/hasankaradmir/karga-agent), [karga](https://github.com/hasankaradmir/karga-cli));
+there are no releases yet. `make dist` builds the archives and their `checksums.txt`, and each
+install script checks the archive against it. Build where Go 1.27 is installed (the server host,
+or another machine), then run the scripts on the server host:
 
 ```console
 $ git clone https://github.com/hasankaradmir/karga-agent && git clone https://github.com/hasankaradmir/karga-cli
 $ make -C karga-agent dist
-install: KARGA_VERSION=v0.1.0-5-g1a2b3c4 KARGA_DOWNLOAD_URL=file:///home/me/karga-agent/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
+install: KARGA_DOWNLOAD_URL=file:///home/me/karga-agent/dist sh scripts/install.sh
 $ make -C karga-cli dist
-install: KARGA_VERSION=v0.1.1-3-g5d6e7f8 KARGA_DOWNLOAD_URL=file:///home/me/karga-cli/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
+install: KARGA_DOWNLOAD_URL=file:///home/me/karga-cli/dist sh scripts/install.sh
 
-$ cd karga-agent && KARGA_VERSION=v0.1.0-5-g1a2b3c4 KARGA_DOWNLOAD_URL=file://$PWD/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
-karga-agent v0.1.0-5-g1a2b3c4 installed to /usr/local/bin/karga-agent
+$ cd karga-agent && KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
+karga-agent installed to /usr/local/bin/karga-agent
 karga-agent is running; add users to the karga group to use karga: sudo usermod -aG karga $USER
-$ cd ../karga-cli && KARGA_VERSION=v0.1.1-3-g5d6e7f8 KARGA_DOWNLOAD_URL=file://$PWD/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
-karga v0.1.1-3-g5d6e7f8 installed to /usr/local/bin/karga
+$ cd ../karga-cli && KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
+karga installed to /usr/local/bin/karga
 $ sudo usermod -aG karga $USER          # log in again afterwards
 ```
 
-`make dist` prints the install line with its version (from `git describe`). Built elsewhere, copy
-`dist/` and `scripts/install.sh` to the server host and run the line there with that path. The
-archives have the release names and contents, `checksums.txt` is checked, and there is no
-signature to verify (`KARGA_SKIP_SIGNATURE=1`). Running the script again with a newer build
-upgrades in place; the server restarts only if its binary changed.
+`KARGA_BIN_DIR=~/bin` installs into another directory. Built elsewhere, copy `dist/` and
+`scripts/install.sh` to the server host and run the line there with that path. Running the script
+again with a newer build upgrades in place; the server restarts only if its binary or unit
+changed. Build both from the same karga-sdk: the API has no version.
 
 The example packages used below (`examples/redis`, `examples/postgres`) are in
 [karga-sdk](https://github.com/hasankaradmir/karga-sdk/tree/master/examples).
