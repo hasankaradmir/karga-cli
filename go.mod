@@ -3,7 +3,7 @@ module github.com/hasankaradmir/karga-cli
 go 1.27.4
 
 require (
-	github.com/hasankaradmir/karga-sdk v0.1.1-0.20261129092436-1857a4a154ac
+	github.com/hasankaradmir/karga-sdk v0.1.1-0.20261130060740-1f4ebf4380de
 	github.com/spf13/cobra v1.10.2
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.48.0
