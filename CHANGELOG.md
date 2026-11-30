@@ -40,6 +40,8 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- Code layout: how answers are shown (tables, colors, JSON/YAML, plans) is its own package,
+  `internal/output`, used by the commands in `internal/cli`.
 - USAGE.md: the `karga version` example and the compatibility example name API 6.
 - `karga upgrade` with nothing to change says `Release "r" has no changes` (revision N stays) and
   makes no revision; `--force` makes one anyway.

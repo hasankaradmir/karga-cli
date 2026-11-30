@@ -18,6 +18,15 @@ linters:
               desc: the CLI must not depend on karga-server
             - pkg: github.com/docker
               desc: the CLI never talks to Docker
+        # How answers are shown knows no command: the commands use it, not the other way.
+        output:
+          files:
+            - "**/internal/output/**"
+          deny:
+            - pkg: github.com/spf13/cobra
+              desc: output knows no command
+            - pkg: github.com/hasankaradmir/karga-cli/internal/cli
+              desc: the commands build on output
 
 formatters:
   enable:

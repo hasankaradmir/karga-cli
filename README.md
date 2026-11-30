@@ -297,6 +297,10 @@ The CLI depends only on [karga-sdk](https://github.com/hasankaradmir/karga-sdk) 
 package engine, plans). What the server does with requests is tested in karga-server, whose e2e
 tests build this CLI.
 
+The CLI is a driving adapter of karga-server's API: `internal/cli` holds the commands (flags,
+confirmation, exit codes), `internal/output` how answers are shown (tables, colored states, JSON and
+YAML, plans); `output` knows no command (depguard).
+
 Releases: add the version to `CHANGELOG.md`, then `git tag vX.Y.Z && git push --tags`; the release
 workflow builds the binaries with GoReleaser and creates a draft GitHub release with the changelog
 section as notes; publish it to make it the latest release.

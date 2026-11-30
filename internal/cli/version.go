@@ -42,8 +42,8 @@ func newVersionCmd(a *app) *cobra.Command {
 			if v.Server != nil && !api.Compatible(v.Server.API) {
 				mismatch = fmt.Errorf("%w: karga speaks API %s and karga-server API %s: upgrade the older one", api.ErrIncompatible, v.API, v.Server.API)
 			}
-			if a.structured() {
-				if err := a.write(v); err != nil {
+			if a.out().Structured() {
+				if err := a.out().Write(v); err != nil {
 					return err
 				}
 				return mismatch

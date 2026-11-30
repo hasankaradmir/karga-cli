@@ -8,6 +8,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 func newGatewayCmd(a *app) *cobra.Command {
@@ -39,11 +41,11 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
+			if a.out().Structured() {
 				if routes == nil { // inside an object: write only turns a top-level list into []
 					routes = []api.Exposed{}
 				}
-				return a.write(map[string]any{"gateway": health, "routes": routes})
+				return a.out().Write(map[string]any{"gateway": health, "routes": routes})
 			}
 			state := health.Container
 			switch {
@@ -52,7 +54,7 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			case health.Ready:
 				state += ", ready (Envoy " + health.Version + ")"
 			case health.Error != "":
-				state += ", admin API unreachable: " + Printable(health.Error)
+				state += ", admin API unreachable: " + output.Printable(health.Error)
 			default:
 				state += ", not ready"
 			}
@@ -74,7 +76,7 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			for _, r := range routes {
 				rows = append(rows, []string{r.Listener, r.Route, r.Release, r.Service, r.Upstream})
 			}
-			return a.table("LISTENER\tROUTE\tRELEASE\tSERVICE\tUPSTREAM", rows)
+			return a.out().Table("LISTENER\tROUTE\tRELEASE\tSERVICE\tUPSTREAM", rows)
 		},
 	}
 }
@@ -82,8 +84,8 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 // printGatewayPlan shows what applying a gateway document changes; problems make the command fail
 // (exit 2).
 func (a *app) printGatewayPlan(plan api.GatewayPlan) error {
-	if a.structured() {
-		if err := a.write(plan); err != nil {
+	if a.out().Structured() {
+		if err := a.out().Write(plan); err != nil {
 			return err
 		}
 	} else {
@@ -152,7 +154,7 @@ func newListenerListCmd(a *app) *cobra.Command {
 			}
 			settings, users := gs.Config, gs.Users
 			v := map[string]any{"listen": settings.Listen, "listeners": settings.Listeners, "users": users}
-			return showTable(a, v, settings.Listeners, "NAME\tPORT\tPROTOCOL\tOPTIONS\tSERVICES", func(_ int, l api.Listener) []string {
+			return output.ShowTable(a.out(), v, settings.Listeners, "NAME\tPORT\tPROTOCOL\tOPTIONS\tSERVICES", func(_ int, l api.Listener) []string {
 				return []string{l.Name, strconv.Itoa(l.Port), string(l.Protocol), optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}
 			})
 		},

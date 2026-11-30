@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 func samplePlan() api.Plan {
@@ -19,7 +21,7 @@ func samplePlan() api.Plan {
 
 func TestPrintPlan(t *testing.T) {
 	var b strings.Builder
-	if err := printPlan(&b, samplePlan(), "cache", 2, 3); err != nil {
+	if err := output.Plan(&b, samplePlan(), "cache", 2, 3); err != nil {
 		t.Fatal(err)
 	}
 	want := `Deployment Plan
@@ -48,7 +50,7 @@ Changes:
 
 func TestPrintPlanSummary(t *testing.T) {
 	var b strings.Builder
-	if err := printPlanSummary(&b, samplePlan(), "cache", 1, 2); err != nil {
+	if err := output.PlanSummary(&b, samplePlan(), "cache", 1, 2); err != nil {
 		t.Fatal(err)
 	}
 	out := b.String()
@@ -61,7 +63,7 @@ func TestPrintPlanSummary(t *testing.T) {
 		t.Errorf("summary shows unchanged resources or fields:\n%s", out)
 	}
 	b.Reset()
-	if err := printPlanSummary(&b, api.Plan{}, "cache", 2, 3); err != nil || !strings.Contains(b.String(), "No changes.") {
+	if err := output.PlanSummary(&b, api.Plan{}, "cache", 2, 3); err != nil || !strings.Contains(b.String(), "No changes.") {
 		t.Fatalf("empty plan: %q %v", b.String(), err)
 	}
 }

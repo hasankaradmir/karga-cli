@@ -12,6 +12,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 // addDocumentCmds adds the commands that read and apply the gateway settings as a document (kind
@@ -37,7 +39,7 @@ func newGatewayGetCmd(a *app) *cobra.Command {
 				if err := yaml.Unmarshal(doc.Content, &v); err != nil {
 					return err
 				}
-				return a.write(v)
+				return a.out().Write(v)
 			}
 			_, err = a.stdout.Write(doc.Content)
 			return err
@@ -99,7 +101,7 @@ func newGatewayHistoryCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return showTable(a, revs, revs, "REVISION\tTIME\tACTOR\tSOURCE", func(i int, r api.GatewayRevision) []string {
+			return output.ShowTable(a.out(), revs, revs, "REVISION\tTIME\tACTOR\tSOURCE", func(i int, r api.GatewayRevision) []string {
 				mark := ""
 				if i == len(revs)-1 {
 					mark = " (in force)"
@@ -155,7 +157,7 @@ func (a *app) applyDocument(cmd *cobra.Command, content []byte, source string, p
 		planned = &p
 	}
 	plan := *planned
-	if !a.structured() || len(plan.Changes) == 0 || len(plan.Problems) > 0 {
+	if !a.out().Structured() || len(plan.Changes) == 0 || len(plan.Problems) > 0 {
 		if err := a.printGatewayPlan(plan); err != nil || len(plan.Changes) == 0 {
 			return err
 		}
@@ -169,8 +171,8 @@ func (a *app) applyDocument(cmd *cobra.Command, content []byte, source string, p
 	if err != nil {
 		return err
 	}
-	if a.structured() {
-		return a.write(struct {
+	if a.out().Structured() {
+		return a.out().Write(struct {
 			Plan     api.GatewayPlan     `json:"plan"`
 			Revision api.GatewayRevision `json:"revision"`
 		}{plan, rev})

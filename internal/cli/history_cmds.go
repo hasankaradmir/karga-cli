@@ -11,6 +11,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 // when writes a time in local time with its UTC offset, so it can be compared with logs in UTC
@@ -38,7 +40,7 @@ func newHistoryCmd(a *app) *cobra.Command {
 			if withDiff {
 				header += "\tCHANGES"
 			}
-			return showTable(a, revs, revs, header, func(i int, r api.Revision) []string {
+			return output.ShowTable(a.out(), revs, revs, header, func(i int, r api.Revision) []string {
 				row := []string{strconv.Itoa(r.Number), string(r.Status), r.PackageName, r.PackageVersion, when(r.CreatedAt), truncate(r.Description, 60)}
 				if withDiff {
 					row = append(row, changeSummary(cmd.Context(), s, revs, i))
@@ -78,7 +80,7 @@ func newListCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return showTable(a, rels, rels, "NAME\tREVISION\tSTATUS\tPACKAGE\tVERSION\tUPDATED", func(_ int, r api.Release) []string {
+			return output.ShowTable(a.out(), rels, rels, "NAME\tREVISION\tSTATUS\tPACKAGE\tVERSION\tUPDATED", func(_ int, r api.Release) []string {
 				return []string{r.Name, strconv.Itoa(r.CurrentRevision), string(r.Status), r.PackageName, r.PackageVersion, when(r.UpdatedAt)}
 			})
 		},
@@ -119,10 +121,10 @@ func newGetValuesCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
-				return a.write(v)
+			if a.out().Structured() {
+				return a.out().Write(v)
 			}
-			out, err := toYAML(v)
+			out, err := output.ToYAML(v)
 			if err != nil {
 				return err
 			}
@@ -149,11 +151,11 @@ func newGetManifestCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
-				return a.write(rs)
+			if a.out().Structured() {
+				return a.out().Write(rs)
 			}
 			for _, r := range rs {
-				out, err := toYAMLViaJSON(r)
+				out, err := output.ToYAMLViaJSON(r)
 				if err != nil {
 					return err
 				}
@@ -182,8 +184,8 @@ func newGetNotesCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
-				return a.write(map[string]string{"notes": n})
+			if a.out().Structured() {
+				return a.out().Write(map[string]string{"notes": n})
 			}
 			if n == "" {
 				n = "(the package has no NOTES.txt)"
@@ -214,14 +216,14 @@ func newDiffCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
-				return a.write(d)
+			if a.out().Structured() {
+				return a.out().Write(d)
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "Release %s: revision %d -> %d\n", d.Release, d.From, d.To)
 			fields := func(fs []api.FieldChange, indent string) {
 				for _, f := range fs {
-					writeField(&b, indent, f)
+					output.WriteField(&b, indent, f)
 				}
 			}
 			if len(d.Package) > 0 {
@@ -237,7 +239,7 @@ func newDiffCmd(a *app) *cobra.Command {
 				b.WriteString("  no differences\n")
 			}
 			for _, r := range d.Resources {
-				fmt.Fprintf(&b, "  %s %s %s\n", actionSymbol[r.Action], strings.ToUpper(string(r.Kind)), r.Name)
+				fmt.Fprintf(&b, "  %s %s %s\n", output.ActionSymbol[r.Action], strings.ToUpper(string(r.Kind)), r.Name)
 				fields(r.Fields, "      ")
 			}
 			_, err = io.WriteString(a.stdout, b.String())

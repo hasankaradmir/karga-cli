@@ -19,6 +19,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 func installed() *api.Result {
@@ -651,7 +653,7 @@ if [ -e "$D/fix" ]; then sed -i.bak 's/accessLog: bad/accessLog: false/' "$1"; f
 // Text karga-server sent is shown with its control characters escaped: an escape sequence in an
 // error or an event cannot rewrite the terminal (SC-21).
 func TestServerTextIsPrintable(t *testing.T) {
-	if got := Printable("bad\x1b[2J\x07name\nnext\tcol"); got != `bad\x1b[2J\x07name`+"\nnext\tcol" {
+	if got := output.Printable("bad\x1b[2J\x07name\nnext\tcol"); got != `bad\x1b[2J\x07name`+"\nnext\tcol" {
 		t.Fatalf("Printable: %q", got)
 	}
 	e := newCLIEnv(t)

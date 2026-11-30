@@ -1,4 +1,6 @@
-package cli
+// Package output is how the karga CLI shows what karga-server answers: tables for people, colored
+// state words, JSON and YAML for programs, plans and their diffs. It knows no command.
+package output
 
 import (
 	"bytes"
@@ -13,47 +15,75 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/term"
 )
 
-func writeJSON(w io.Writer, v any) error {
+// Format is the output format (--output).
+type Format string
+
+// Formats.
+const (
+	Text Format = "text"
+	JSON Format = "json"
+	YAML Format = "yaml"
+)
+
+// Printer writes to W in Format; Color is "always", "never" or "auto" (--color).
+type Printer struct {
+	W      io.Writer
+	Format Format
+	Color  string
+}
+
+// OOMKilled is the word a workload killed for want of memory is shown with.
+const OOMKilled = "oom-killed"
+
+// IsTerminal reports whether w is an interactive terminal.
+func IsTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// WriteJSON writes v as indented JSON.
+func WriteJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }
 
-// structured reports whether the output is for programs (json or yaml).
-func (a *app) structured() bool { return a.output == outputJSON || a.output == outputYAML }
+// Structured reports whether the output is for programs (json or yaml).
+func (p Printer) Structured() bool { return p.Format == JSON || p.Format == YAML }
 
-// write prints v as JSON or YAML, as --output says. An empty list is [], never null.
-func (a *app) write(v any) error {
+// Write prints v as JSON or YAML, as Format says. An empty list is [], never null.
+func (p Printer) Write(v any) error {
 	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Slice && rv.IsNil() {
 		v = []any{}
 	}
-	if a.output == outputYAML {
-		return a.writeYAML(v, "")
+	if p.Format == YAML {
+		return p.writeYAML(v, "")
 	}
-	return writeJSON(a.stdout, v)
+	return WriteJSON(p.W, v)
 }
 
-// writeStreamed prints one item of a stream: a line of JSON, or a YAML document.
-func (a *app) writeStreamed(v any) error {
-	if a.output == outputYAML {
-		return a.writeYAML(v, "---\n")
+// WriteStreamed prints one item of a stream: a line of JSON, or a YAML document.
+func (p Printer) WriteStreamed(v any) error {
+	if p.Format == YAML {
+		return p.writeYAML(v, "---\n")
 	}
-	return json.NewEncoder(a.stdout).Encode(v)
+	return json.NewEncoder(p.W).Encode(v)
 }
 
-func (a *app) writeYAML(v any, prefix string) error {
-	b, err := toYAMLViaJSON(v)
+func (p Printer) writeYAML(v any, prefix string) error {
+	b, err := ToYAMLViaJSON(v)
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(a.stdout, prefix+string(b))
+	_, err = io.WriteString(p.W, prefix+string(b))
 	return err
 }
 
-// toYAMLViaJSON prints v as YAML using its JSON field names (resources only have json tags).
-func toYAMLViaJSON(v any) ([]byte, error) {
+// ToYAMLViaJSON prints v as YAML using its JSON field names (resources only have json tags).
+func ToYAMLViaJSON(v any) ([]byte, error) {
 	js, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
@@ -62,19 +92,19 @@ func toYAMLViaJSON(v any) ([]byte, error) {
 	if err := json.Unmarshal(js, &generic); err != nil {
 		return nil, err
 	}
-	return toYAML(generic)
+	return ToYAML(generic)
 }
 
-// colorful reports whether tables are colored: --color always, or auto on a terminal without
+// Colorful reports whether tables are colored: --color always, or auto on a terminal without
 // NO_COLOR (https://no-color.org).
-func (a *app) colorful() bool {
-	switch a.color {
+func (p Printer) Colorful() bool {
+	switch p.Color {
 	case "always":
 		return true
 	case "never":
 		return false
 	}
-	return !a.structured() && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" && isTerminal(a.stdout)
+	return !p.Structured() && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" && IsTerminal(p.W)
 }
 
 // ANSI colors used for state words.
@@ -85,12 +115,12 @@ const (
 	colorYellow = "\x1b[33m"
 )
 
-// stateColor picks a color for words karga prints in status columns ("" for none).
-func stateColor(cell string) string {
+// StateColor picks a color for words karga prints in status columns ("" for none).
+func StateColor(cell string) string {
 	switch {
 	case cell == "":
 		return ""
-	case strings.Contains(cell, oomKilled) || strings.Contains(cell, string(api.HealthUnhealthy)):
+	case strings.Contains(cell, OOMKilled) || strings.Contains(cell, string(api.HealthUnhealthy)):
 		return colorRed
 	}
 	// The API's words, and Docker's container states the gateway's health shows (dead, restarting).
@@ -107,13 +137,13 @@ func stateColor(cell string) string {
 	return ""
 }
 
-// stateColumns are the table columns whose words stateColor colors; others (names, descriptions)
+// stateColumns are the table columns whose words StateColor colors; others (names, descriptions)
 // are never colored, whatever they say.
 var stateColumns = map[string]bool{"STATUS": true, "DESIRED": true, "ACTUAL": true, "HEALTH/BACKEND": true}
 
-// table writes aligned columns separated by two spaces. Cells are padded before they are colored,
+// Table writes aligned columns separated by two spaces. Cells are padded before they are colored,
 // so color codes never shift the columns.
-func (a *app) table(header string, rows [][]string) error {
+func (p Printer) Table(header string, rows [][]string) error {
 	head := strings.Split(header, "\t")
 	all := append([][]string{head}, rows...)
 	for _, r := range all[1:] {
@@ -130,7 +160,7 @@ func (a *app) table(header string, rows [][]string) error {
 			width[i] = max(width[i], utf8.RuneCountInString(c))
 		}
 	}
-	color := a.colorful()
+	color := p.Colorful()
 	var b strings.Builder
 	for n, r := range all {
 		for i, c := range r {
@@ -138,14 +168,14 @@ func (a *app) table(header string, rows [][]string) error {
 			if i < len(r)-1 {
 				cell += strings.Repeat(" ", width[i]-utf8.RuneCountInString(c)+2)
 			}
-			if code := stateColor(c); color && n > 0 && code != "" && i < len(head) && stateColumns[head[i]] {
+			if code := StateColor(c); color && n > 0 && code != "" && i < len(head) && stateColumns[head[i]] {
 				cell = code + c + colorReset + cell[len(c):]
 			}
 			b.WriteString(cell)
 		}
 		b.WriteString("\n")
 	}
-	_, err := io.WriteString(a.stdout, b.String())
+	_, err := io.WriteString(p.W, b.String())
 	return err
 }
 
@@ -169,16 +199,16 @@ func Printable(s string) string {
 
 func isEscaped(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }
 
-// paint colors one state word when tables are colored.
-func (a *app) paint(word string) string {
-	if code := stateColor(word); code != "" && a.colorful() {
+// Paint colors one state word when tables are colored.
+func (p Printer) Paint(word string) string {
+	if code := StateColor(word); code != "" && p.Colorful() {
 		return code + word + colorReset
 	}
 	return word
 }
 
-// toYAML marshals v with 2-space indentation and sorted map keys.
-func toYAML(v any) ([]byte, error) {
+// ToYAML marshals v with 2-space indentation and sorted map keys.
+func ToYAML(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
@@ -191,24 +221,24 @@ func toYAML(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// showTable prints v for programs and, for people, a table of items: header, then row(i, item) for
+// ShowTable prints v for programs and, for people, a table of items: header, then row(i, item) for
 // each.
-func showTable[T any](a *app, v any, items []T, header string, row func(int, T) []string) error {
-	if a.structured() {
-		return a.write(v)
+func ShowTable[T any](p Printer, v any, items []T, header string, row func(int, T) []string) error {
+	if p.Structured() {
+		return p.Write(v)
 	}
 	rows := make([][]string, 0, len(items))
 	for i, it := range items {
 		rows = append(rows, row(i, it))
 	}
-	return a.table(header, rows)
+	return p.Table(header, rows)
 }
 
-// report ends a command that changed something: v for programs, the formatted line for people.
-func (a *app) report(v any, format string, args ...any) error {
-	if a.structured() {
-		return a.write(v)
+// Report ends a command that changed something: v for programs, the formatted line for people.
+func (p Printer) Report(v any, format string, args ...any) error {
+	if p.Structured() {
+		return p.Write(v)
 	}
-	_, err := fmt.Fprintf(a.stdout, format, args...)
+	_, err := fmt.Fprintf(p.W, format, args...)
 	return err
 }

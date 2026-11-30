@@ -131,7 +131,7 @@ func TestEmptyListsAreEmpty(t *testing.T) {
 	var b strings.Builder
 	a := &app{stdout: &b, output: outputJSON}
 	var none []api.Release
-	if err := a.write(none); err != nil || strings.TrimSpace(b.String()) != "[]" {
+	if err := a.out().Write(none); err != nil || strings.TrimSpace(b.String()) != "[]" {
 		t.Fatalf("%q %v", b.String(), err)
 	}
 }
