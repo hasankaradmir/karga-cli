@@ -18,7 +18,7 @@ import (
 const (
 	ExitFailure     = 1 // any other failure
 	ExitUsage       = 2 // wrong arguments or flags
-	ExitUnavailable = 3 // karga-agent is not running, does not answer in time, speaks another API, or cannot reach its runtime
+	ExitUnavailable = 3 // karga-agent is not running, does not answer in time, was built with another karga-sdk, or cannot reach its runtime
 	ExitNotFound    = 4 // the release, revision or resource does not exist
 	ExitConflict    = 5 // another operation holds the release, or it exists already
 	ExitUnhealthy   = 6 // karga status: the release is not deployed and healthy
@@ -55,7 +55,7 @@ func ExitCode(err error) int {
 		return exit.Code
 	case errors.As(err, new(execFailed)):
 		return ExitExec
-	case errors.As(err, &usage), errors.Is(err, api.ErrInvalid): // the server refused the request as given
+	case errors.As(err, &usage), errors.Is(err, api.ErrInvalid): // karga-agent refused the request as given
 		return ExitUsage
 	case errors.Is(err, api.ErrDetached):
 		return ExitDetached

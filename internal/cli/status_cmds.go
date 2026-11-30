@@ -266,8 +266,6 @@ func newEventsCmd(a *app) *cobra.Command {
 	return events
 }
 
-// eventRows renders operations for karga events; running ones show as such.
-
 // followEvents prints what karga-agent's event stream sends after the operations shown (ops):
 // each one that begins, and once more each one shown running when it has ended.
 func (a *app) followEvents(ctx context.Context, s api.Backend, name string, ops []api.Operation) error {
@@ -312,6 +310,7 @@ func poll(ctx context.Context, every time.Duration, fn func(n int) (done bool, e
 	}
 }
 
+// eventRows renders operations for karga events; running ones show as such.
 func eventRows(ops []api.Operation) [][]string {
 	var rows [][]string
 	for _, op := range ops {
