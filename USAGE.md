@@ -110,9 +110,6 @@ The example packages used below (`examples/redis`, `examples/postgres`) are in
 
 ```console
 $ systemctl status karga-agent
-$ karga version
-karga v0.1.1 (commit 8e7ec3a1b2c4, go1.27.4, API 6.0)
-karga-agent v0.1.1 (API 6.0)
 $ journalctl -u karga-agent -f          # the server's log
 ```
 
@@ -126,15 +123,14 @@ $ karga list
 Error: karga-agent is not running (no server on /run/karga/karga.sock): start it with 'sudo systemctl start karga-agent'
 ```
 
-The CLI and the server work together when they speak the same major API version (`karga
-version` shows both, e.g. `6.0` and `6.1`), whatever their release versions; otherwise every
-command stops with `karga speaks API N, karga-agent API M: upgrade ...` (exit code 3). A newer
-CLI still works with an older server of the same major; what the server lacks fails with a
-message to upgrade it. Every operation records the user of the CLI that asked
+The API has no version: the CLI and the server work together when they are built with the same
+karga-sdk. A request the server does not know (a field or a command it lacks) stops with
+`karga-agent does not know ...; build karga and karga-agent with the same karga-sdk` (exit code
+3). Every operation records the user of the CLI that asked
 for it, as the kernel reports it on the socket (`USER` in `karga events`; `karga-agent` for its
 own repairs and resumes).
 
-`create`, `lint`, `template`, `show`, `completion` and `version` work without it. `--socket` or
+`create`, `lint`, `template`, `show` and `completion` work without it. `--socket` or
 `KARGA_SOCKET` point the CLI at another socket.
 
 Operations run in the server, not in the CLI. Ctrl-C (or a lost connection) stops only the
@@ -974,7 +970,7 @@ the client says the user agreed, so no client skips the question.
 | 0 | Done; `karga status`: the release is deployed and healthy |
 | 1 | Any other failure (`karga lint`: a package has errors; `karga reconcile`: a repair failed; a question answered no; Docker refused karga-agent; a volume operation did its work but a workload did not get ready again) |
 | 2 | Wrong arguments, flags or subcommand, a confirmation needs `--yes`, or karga-agent refused the request as given (an invalid name, package or values) |
-| 3 | karga-agent is not running, did not answer in time, went away, is too old for the request (another API major, or a field or endpoint it does not know), cannot reach Docker, or its socket refused your user |
+| 3 | karga-agent is not running, did not answer in time, went away, was built with another karga-sdk (a field or endpoint it does not know), cannot reach Docker, or its socket refused your user |
 | 4 | The release, revision, resource or image does not exist |
 | 5 | Another operation holds the release, or it exists already; the message's hint says which (with `-o json` an error's `reason`: `locked`, `interrupted`, `exists`, `port-in-use`) |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
