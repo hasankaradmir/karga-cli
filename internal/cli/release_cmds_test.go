@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -667,7 +668,7 @@ func TestEventsFollowShowsTheEnd(t *testing.T) {
 	e := newCLIEnv(t)
 	followEvery = time.Millisecond
 	t.Cleanup(func() { followEvery = 2 * time.Second })
-	op := func(id int64, status string) api.Operation {
+	op := func(id int64, status api.OperationStatus) api.Operation {
 		return api.Operation{ID: id, Release: "r", Type: "upgrade", Status: status}
 	}
 	var asked []int64
@@ -790,10 +791,32 @@ func TestExitCodeTable(t *testing.T) {
 		&ExitCodeError{Code: ExitUnhealthy}:              ExitUnhealthy,
 		fmt.Errorf("x: %w", api.ErrDetached):             ExitDetached,
 		execFailed{fmt.Errorf("x: %w", api.ErrNotFound)}: ExitExec,
+		fmt.Errorf("x: %w", api.ErrUnavailable):          ExitUnavailable, // karga-server cannot reach Docker
+		fmt.Errorf("x: %w", fs.ErrPermission):            ExitUnavailable, // the socket refused this user
+		fmt.Errorf("x: %w", api.ErrPermission):           ExitFailure,
+		fmt.Errorf("x: %w", api.ErrNotReady):             ExitFailure,
 	} {
 		if got := ExitCode(err); got != want {
 			t.Errorf("%v: %d, want %d", err, got, want)
 		}
+	}
+}
+
+// A hint follows the error's reason.
+func TestHintByReason(t *testing.T) {
+	for reason, want := range map[api.Reason]string{
+		api.ReasonLocked:      "another operation works on the release",
+		api.ReasonExists:      "karga upgrade changes it",
+		api.ReasonPortInUse:   "holds the port",
+		api.ReasonInterrupted: "", // karga-server's message says what to do
+	} {
+		err := &api.Error{Kind: api.ErrConflict, Code: "conflict", Reason: reason, Message: "x"}
+		if got := Hint(err); want == "" && got != "" || !strings.Contains(got, want) {
+			t.Errorf("%s: hint %q, want %q", reason, got, want)
+		}
+	}
+	if got := Hint(fmt.Errorf("x: %w", api.ErrUnavailable)); !strings.Contains(got, "Docker") {
+		t.Errorf("unavailable: %q", got)
 	}
 }
 

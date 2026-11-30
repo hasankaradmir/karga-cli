@@ -2,8 +2,11 @@ version: "2"
 
 linters:
   enable:
+    - exhaustive
     - depguard
   settings:
+    exhaustive:
+      default-signifies-exhaustive: true # a default is a decision, not a gap
     depguard:
       rules:
         # The CLI talks to karga-server only through karga-sdk's API.

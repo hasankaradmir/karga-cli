@@ -90,18 +90,18 @@ func stateColor(cell string) string {
 	switch {
 	case cell == "":
 		return ""
-	case strings.Contains(cell, oomKilled) || strings.Contains(cell, api.HealthUnhealthy):
+	case strings.Contains(cell, oomKilled) || strings.Contains(cell, string(api.HealthUnhealthy)):
 		return colorRed
 	}
 	// The API's words, and Docker's container states the gateway's health shows (dead, restarting).
 	switch strings.SplitN(cell, ",", 2)[0] {
-	case api.HealthHealthy, api.ActualRunning, api.StatusDeployed, api.DesiredApplied, api.ActualPresent,
-		api.OperationSucceeded, api.ActualRouted:
+	case string(api.HealthHealthy), string(api.ActualRunning), string(api.StatusDeployed), string(api.DesiredApplied), string(api.ActualPresent),
+		string(api.OperationSucceeded), string(api.ActualRouted):
 		return colorGreen
-	case api.StatusFailed, api.StatusUnreadable, api.ActualMissing, api.ActualExited, api.ActualNotRouted, "dead", api.OperationAborted:
+	case string(api.StatusFailed), string(api.StatusUnreadable), string(api.ActualMissing), string(api.ActualExited), string(api.ActualNotRouted), "dead", string(api.OperationAborted):
 		return colorRed
-	case api.HealthStarting, api.StatusPending, api.StatusDeploying, api.StatusUpgrading, api.StatusUninstalling,
-		api.ActualCreated, "restarting":
+	case string(api.HealthStarting), string(api.StatusPending), string(api.StatusDeploying), string(api.StatusUpgrading), string(api.StatusUninstalling),
+		string(api.ActualCreated), "restarting":
 		return colorYellow
 	}
 	return ""

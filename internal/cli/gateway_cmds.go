@@ -31,11 +31,11 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s := a.backend()
-			health, err := s.GatewayHealth(cmd.Context())
+			health, err := s.GetGatewayHealth(cmd.Context())
 			if err != nil {
 				return err
 			}
-			routes, err := s.GatewayRoutes(cmd.Context())
+			routes, err := s.ListGatewayRoutes(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -47,7 +47,7 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			}
 			state := health.Container
 			switch {
-			case health.Container == api.ActualMissing:
+			case health.Container == string(api.ActualMissing):
 				state = "not running (nothing is exposed)"
 			case health.Ready:
 				state += ", ready (Envoy " + health.Version + ")"
@@ -146,13 +146,14 @@ func newListenerListCmd(a *app) *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s := a.backend()
-			settings, users, err := s.GatewaySettings(cmd.Context())
+			gs, err := s.GetGatewaySettings(cmd.Context())
 			if err != nil {
 				return err
 			}
+			settings, users := gs.Settings, gs.Users
 			v := map[string]any{"listen": settings.Listen, "listeners": settings.Listeners, "users": users}
 			return showTable(a, v, settings.Listeners, "NAME\tPORT\tPROTOCOL\tOPTIONS\tSERVICES", func(_ int, l api.Listener) []string {
-				return []string{l.Name, strconv.Itoa(l.Port), l.Protocol, optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}
+				return []string{l.Name, strconv.Itoa(l.Port), string(l.Protocol), optionsText(l.ListenerOptions), strings.Join(users[l.Name], ", ")}
 			})
 		},
 	}

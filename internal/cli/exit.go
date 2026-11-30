@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 const (
 	ExitFailure     = 1 // any other failure
 	ExitUsage       = 2 // wrong arguments or flags
-	ExitUnavailable = 3 // karga-server is not running, does not answer in time or speaks another API
+	ExitUnavailable = 3 // karga-server is not running, does not answer in time, speaks another API, or cannot reach its runtime
 	ExitNotFound    = 4 // the release, revision or resource does not exist
 	ExitConflict    = 5 // another operation holds the release, or it exists already
 	ExitUnhealthy   = 6 // karga status: the release is not deployed and healthy
@@ -59,7 +60,7 @@ func ExitCode(err error) int {
 	case errors.Is(err, api.ErrDetached):
 		return ExitDetached
 	case errors.Is(err, api.ErrNotRunning), errors.Is(err, api.ErrIncompatible), errors.Is(err, api.ErrDisconnected),
-		errors.Is(err, context.DeadlineExceeded):
+		errors.Is(err, context.DeadlineExceeded), errors.Is(err, api.ErrUnavailable), errors.Is(err, fs.ErrPermission):
 		return ExitUnavailable
 	case errors.Is(err, api.ErrNotFound):
 		return ExitNotFound
@@ -85,8 +86,21 @@ func Hint(err error) string {
 		return "karga events <release> -f follows it; karga status <release> shows where it got"
 	case errors.Is(err, api.ErrDisconnected):
 		return "a change karga-server was making goes on, or resumes when it starts again: karga events <release> -f follows it"
+	case errors.Is(err, api.ErrUnavailable):
+		return "karga-server cannot reach Docker: is the daemon running? (sudo systemctl status docker)"
+	case errors.Is(err, fs.ErrPermission):
+		return "your user may not use karga-server's socket: add it to the karga group (sudo usermod -aG karga $USER), then log in again"
 	}
-	return ""
+	switch api.ReasonOf(err) {
+	case api.ReasonLocked:
+		return "another operation works on the release: wait for it (karga events <release> -f follows it)"
+	case api.ReasonExists:
+		return "the release exists: karga upgrade changes it, or install it under another name"
+	case api.ReasonPortInUse:
+		return "another program or release holds the port: free it, or use another one"
+	default: // interrupted, needs-confirmation: karga-server's message says what to do
+		return ""
+	}
 }
 
 // markUsageErrors makes argument and flag errors of every command usage errors. A group of

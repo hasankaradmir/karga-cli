@@ -1,0 +1,24 @@
+from: 1
+notes: r (revision 2) runs nginx:2.
+plan:
+  changes:
+    - action: update
+      fields:
+        - new: '"nginx:2"'
+          old: '"nginx:1"'
+          path: spec.image
+      kind: Workload
+      name: web
+      strategy: replace
+    - action: delete
+      kind: Volume
+      name: cache
+      notice: its data is deleted
+    - action: unchanged
+      kind: Network
+      name: net
+release: r
+revision: 2
+status: deployed
+warnings:
+  - workload web keeps image VOLUME /data in an anonymous volume

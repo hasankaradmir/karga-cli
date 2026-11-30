@@ -40,6 +40,15 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- Golden files pin the JSON and YAML output of `list`, `status`, `history`, `events`, `get values`,
+  `gateway status` and `upgrade` (USAGE.md promises their shape within an API major), and the text of
+  `rollback`, `template`, `lint`, `show values` and `gateway get`.
+- `karga events -f` follows karga-server's event stream instead of polling it.
+- The CLI names itself to karga-server (`User-Agent: karga/<version>`) and takes `$KARGA_SOCKET`
+  through the SDK's `FromEnv`.
+- **API 6.0 (breaking):** a karga-server of API 5 is refused. Exit code 3 also means karga-server
+  cannot reach Docker, or its socket refused your user (each with a hint); exit 5's hint says
+  whether the release is locked, exists or a port is taken.
 - USAGE: pruned revisions' images are removed.
 - `karga exec` exits 125 when it could not run the command (karga-server unavailable, no such
   release or workload), as `docker run` does; the command's own exit code, 1 to 7 included, is
