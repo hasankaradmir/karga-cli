@@ -38,7 +38,7 @@ func addCommonFlags(cmd *cobra.Command, c *commonFlags) {
 
 func (c commonFlags) options(cmd *cobra.Command) api.CommonOptions {
 	o := api.CommonOptions{DryRun: c.dryRun, Timeout: api.Duration(c.timeout), Force: c.force, DeleteVolumes: c.deleteVolumes}
-	if cmd.Flags().Changed("history-max") { // otherwise the server's default applies
+	if cmd.Flags().Changed("history-max") { // otherwise karga-agent's default applies
 		o.HistoryMax = &c.historyMax
 	}
 	return o

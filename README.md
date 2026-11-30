@@ -36,7 +36,7 @@ only lints and renders packages).
 
 - karga-agent on a Linux host with a local Docker Engine and systemd.
 - The CLI runs on Linux and macOS. On macOS it writes, lints and renders packages; to manage a
-  server, run karga on its host (`ssh host karga …`). Go 1.27 to build.
+  host, run karga on it (`ssh host karga …`). Go 1.27 to build.
 
 ## Install
 
@@ -52,13 +52,13 @@ KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
 # KARGA_BIN_DIR another directory (default /usr/local/bin)
 ```
 
-The CLI finds the server's socket at `/run/karga/karga.sock`, or at `--socket` / `KARGA_SOCKET`.
-Without the server every command but `create`, `lint`, `template`, `show` and `completion` stops
-with `karga-agent is not running`. The API has no version: build the CLI and the server with the
+The CLI finds karga-agent's socket at `/run/karga/karga.sock`, or at `--socket` / `KARGA_SOCKET`.
+Without karga-agent every command but `create`, `lint`, `template`, `show` and `completion` stops
+with `karga-agent is not running`. The API has no version: build the CLI and karga-agent with the
 same karga-sdk.
 
 [USAGE.md, "From source"](USAGE.md#from-source) shows both; `make build` alone produces `bin/karga`. Shell completion: `karga completion
-bash|zsh|fish`. The examples below use the packages in karga-sdk's
+bash|zsh|fish|powershell`. The examples below use the packages in karga-sdk's
 [`examples/`](https://github.com/hasankaradmir/karga-sdk/tree/master/examples).
 
 ## Quickstart
@@ -90,7 +90,7 @@ Every command accepts `-o text|json|yaml` (streams write one JSON document per l
 writes the containers' own lines and refuses `-o json`/`yaml` with exit 2) and exits
 with a code scripts can test (`USAGE.md`, "Output and exit codes"); commands that delete data or
 expose services ask first, or need `--yes` in a script. `--debug` writes logs to stderr (`--log-format json` for structured
-logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the service; the server's
+logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the service; karga-agent's
 `--home` or `KARGA_HOME`, else `~/.local/share/karga`). Below, `$KARGA_HOME` means that directory.
 
 ## Commands
@@ -101,20 +101,20 @@ logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the s
 | `lint <package>...` | Validate `Package.yaml`, values and schema, render and check every resource |
 | `template <release> <package>` | Render locally; Secret and writeOnly values are shown as `<redacted>` unless `--show-secrets` |
 | `show package\|values\|readme <package>` | Show package metadata, default values or README |
-| `reconcile <release>` | Repair now: bring what runs back to the current revision (karga-agent also does it on its own) |
+| `reconcile <release>` | Repair now: bring what runs back to the current revision (karga-agent also does it on its own); `--empty-volumes` creates volumes gone from Docker, empty |
 | `pause\|resume <release>` | Stop or restart karga-agent's repairs of a release (maintenance) |
 | `events [release]` | Commands and repairs, oldest first (`-f` follows, `-n` how many) |
 | `install <release> <package>` | Install. Re-running with the same package and values does nothing |
 | `upgrade <release> <package>` | Apply new values or a new package version. `--reuse-values`, `--install`, `--strategy`, `--delete-volumes` |
 | `rollback <release> [revision]` | Re-apply an earlier revision as a new revision. `--strategy`, `--delete-volumes` |
 | `uninstall <release>` | Remove workloads and networks (asks first). `--dry-run`, `--delete-volumes`, `--keep-history`, `--force` |
-| `history`, `list`, `status <release>` | Revisions (`--diff` adds what changed), releases, and desired vs actual state (`--watch`) |
+| `history`, `list`, `status <release>` | Revisions (`--diff` adds what changed), releases, and desired vs actual state (`--watch`, `--interval`, `--count`) |
 | `diff <release> <rev> [rev]` | What differs between two revisions (values, package, resource fields; secrets only as changed) |
 | `get values\|manifest\|notes <release> [revision]` | Stored values (`--all` merges defaults), rendered resources, or the package's notes |
 | `exec <release> <workload> [-it] [-- cmd]` | Run a command in a workload (default: an interactive `sh`); exits with its code |
 | `logs <release> [workload...]` | Container logs (`--tail`, `-f`); `--proxy` for the release proxy, `--gateway` for the gateway |
 | `gateway status` | Health, version, image and listen addresses of the host gateway, and what it serves |
-| `gateway get\|diff -f\|apply -f` | The gateway settings as a document you keep (kind `Gateway`): print, compare, apply as a new revision (a failed apply keeps the one in force) |
+| `gateway get [--revision N]\|diff -f\|apply -f` | The gateway settings as a document you keep (kind `Gateway`): print (the one in force, or revision N), compare, apply as a new revision (a failed apply keeps the one in force) |
 | `gateway edit` | Edit the settings in force in your editor; problems reopen it; applies a revision |
 | `gateway history\|rollback [rev]` | The revisions applied (the last 10), and applying an earlier one again |
 | `gateway listener list` | The ports Services can be exposed on, their options and who uses them; listeners, listen addresses and the access log change in the document |
@@ -136,6 +136,7 @@ redis/
 ├── values.yaml           # defaults
 ├── values.schema.json    # optional JSON Schema, checked before rendering
 ├── README.md
+├── NOTES.txt             # optional: a template shown after install and upgrade
 ├── templates/            # *.yaml render to resources; _*.tpl only hold named templates; .* are ignored
 ├── files/                # read from templates with .Files.Get / .Files.Glob
 └── .kargaignore          # optional: paths left out of the package (one pattern per line)
@@ -288,7 +289,7 @@ make build    # bin/karga
 ```
 
 The CLI depends only on [karga-sdk](https://github.com/hasankaradmir/karga-sdk) (the API, the
-package engine, plans). What the server does with requests is tested in karga-agent, whose e2e
+package engine, plans). What karga-agent does with requests is tested in karga-agent, whose e2e
 tests build this CLI.
 
 The CLI is a driving adapter of karga-agent's API: `internal/cli` holds the commands (flags,

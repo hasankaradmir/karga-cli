@@ -162,7 +162,7 @@ func (a *app) applyDocument(cmd *cobra.Command, content []byte, source string, p
 			return err
 		}
 	}
-	// The server refuses it if the settings changed since the plan shown (exit 5).
+	// karga-agent refuses it if the settings changed since the plan shown (exit 5).
 	req := api.GatewayApplyRequest{GatewayDocument: api.GatewayDocument{Content: content}, Source: source, ExpectRevision: plan.Revision}
 	if err := a.confirm(cmd, plan.Risk, &req.Confirmed); err != nil {
 		return err

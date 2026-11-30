@@ -12,7 +12,7 @@ import (
 	"github.com/hasankaradmir/karga-sdk/resource"
 )
 
-// Dynamic shell completion asks karga-agent, briefly; without a server it offers nothing.
+// Dynamic shell completion asks karga-agent, briefly; without it it offers nothing.
 
 // completer offers values for one argument position; args are the arguments before it.
 type completer func(a *app, args []string) ([]string, cobra.ShellCompDirective)

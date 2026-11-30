@@ -8,7 +8,7 @@ changes go under Unreleased. The history before it is in git.
 
 The karga CLI before its first release: the client of karga-agent.
 
-- **Packages without a server:** `create`, `lint`, `template` and `show`.
+- **Packages without karga-agent:** `create`, `lint`, `template` and `show`.
 - **Releases:** `install`, `upgrade`, `rollback`, `uninstall`, with plans (`--dry-run`,
   `--verbose`), confirmations and progress; `history`, `list`, `status` (`--watch`), `diff`,
   `get`, `events`, `logs`, `exec`, `reconcile`, `pause` and `resume`.

@@ -822,7 +822,7 @@ func TestHintByReason(t *testing.T) {
 	}
 }
 
-// The gateway settings change through the document only (API 5): the commands that changed one
+// The gateway settings change through the document only: the commands that changed one
 // setting are gone, and a listener the document opens to other machines needs --yes in a script.
 func TestGatewayChangesThroughTheDocument(t *testing.T) {
 	e := newCLIEnv(t)
