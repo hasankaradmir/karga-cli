@@ -368,7 +368,7 @@ func TestDynamicCompletion(t *testing.T) {
 
 func TestServerNotRunning(t *testing.T) {
 	out, _, err := run(t, "--socket", filepath.Join(t.TempDir(), "none.sock"), "list")
-	if err == nil || !strings.Contains(err.Error(), "karga-server is not running") || !strings.Contains(err.Error(), "systemctl start karga-server") {
+	if err == nil || !strings.Contains(err.Error(), "karga-agent is not running") || !strings.Contains(err.Error(), "systemctl start karga-agent") {
 		t.Fatalf("list without a server: %v\n%s", err, out)
 	}
 	// Package commands need no server.
@@ -425,7 +425,7 @@ func TestExitCodes(t *testing.T) {
 	if c := code("list"); c != ExitConflict {
 		t.Fatalf("conflict: %d", c)
 	}
-	e.f.err = fmt.Errorf("%w: karga-server (API 2.0) does not know field x; upgrade karga-server", api.ErrIncompatible)
+	e.f.err = fmt.Errorf("%w: karga-agent (API 2.0) does not know field x; upgrade karga-agent", api.ErrIncompatible)
 	if c := code("list"); c != ExitUnavailable {
 		t.Fatalf("incompatible: %d", c)
 	}
@@ -650,7 +650,7 @@ if [ -e "$D/fix" ]; then sed -i.bak 's/accessLog: bad/accessLog: false/' "$1"; f
 	}
 }
 
-// Text karga-server sent is shown with its control characters escaped: an escape sequence in an
+// Text karga-agent sent is shown with its control characters escaped: an escape sequence in an
 // error or an event cannot rewrite the terminal (SC-21).
 func TestServerTextIsPrintable(t *testing.T) {
 	if got := output.Printable("bad\x1b[2J\x07name\nnext\tcol"); got != `bad\x1b[2J\x07name`+"\nnext\tcol" {
@@ -714,7 +714,7 @@ func TestEventsFollowShowsTheEnd(t *testing.T) {
 }
 
 // A timeout of a command bounded by --request-timeout that changes something may come after
-// karga-server applied it: exit 7 and how to check. A timed read stays exit 3.
+// karga-agent applied it: exit 7 and how to check. A timed read stays exit 3.
 func TestTimedMutationTimeout(t *testing.T) {
 	e := newCLIEnv(t)
 	e.f.delay = 300 * time.Millisecond
@@ -769,8 +769,8 @@ func TestExecExitCodes(t *testing.T) {
 	if _, err := e.run("exec", "r", "web", "--", "true"); ExitCode(err) != ExitExec {
 		t.Fatalf("exec that did not run: exit %d (%v)", ExitCode(err), err)
 	}
-	if _, _, err := run(t, "exec", "r", "web", "--", "true"); ExitCode(err) != ExitExec { // no karga-server
-		t.Fatalf("exec without karga-server: exit %d (%v)", ExitCode(err), err)
+	if _, _, err := run(t, "exec", "r", "web", "--", "true"); ExitCode(err) != ExitExec { // no karga-agent
+		t.Fatalf("exec without karga-agent: exit %d (%v)", ExitCode(err), err)
 	}
 	if h := Hint(fmt.Errorf("x: %w", api.ErrDisconnected)); !strings.Contains(h, "resumes when it starts again") {
 		t.Fatalf("hint after a disconnect: %q", h)
@@ -793,7 +793,7 @@ func TestExitCodeTable(t *testing.T) {
 		&ExitCodeError{Code: ExitUnhealthy}:              ExitUnhealthy,
 		fmt.Errorf("x: %w", api.ErrDetached):             ExitDetached,
 		execFailed{fmt.Errorf("x: %w", api.ErrNotFound)}: ExitExec,
-		fmt.Errorf("x: %w", api.ErrUnavailable):          ExitUnavailable, // karga-server cannot reach Docker
+		fmt.Errorf("x: %w", api.ErrUnavailable):          ExitUnavailable, // karga-agent cannot reach Docker
 		fmt.Errorf("x: %w", fs.ErrPermission):            ExitUnavailable, // the socket refused this user
 		fmt.Errorf("x: %w", api.ErrPermission):           ExitFailure,
 		fmt.Errorf("x: %w", api.ErrNotReady):             ExitFailure,
@@ -810,7 +810,7 @@ func TestHintByReason(t *testing.T) {
 		api.ReasonLocked:      "another operation works on the release",
 		api.ReasonExists:      "karga upgrade changes it",
 		api.ReasonPortInUse:   "holds the port",
-		api.ReasonInterrupted: "", // karga-server's message says what to do
+		api.ReasonInterrupted: "", // karga-agent's message says what to do
 	} {
 		err := &api.Error{Kind: api.ErrConflict, Code: "conflict", Reason: reason, Message: "x"}
 		if got := Hint(err); want == "" && got != "" || !strings.Contains(got, want) {

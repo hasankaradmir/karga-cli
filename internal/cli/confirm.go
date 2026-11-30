@@ -17,7 +17,7 @@ var errAborted = errors.New("aborted")
 
 // confirm asks the user to agree to risk, a request's Risk (what it changes that cannot be changed
 // back; empty: nothing to ask): on a terminal it asks, otherwise (a script) it needs --yes. Agreed,
-// it sets *confirmed, the request's Confirmed that karga-server requires.
+// it sets *confirmed, the request's Confirmed that karga-agent requires.
 func (a *app) confirm(cmd *cobra.Command, risk string, confirmed *bool) error {
 	if err := a.agree(cmd, risk); err != nil {
 		return err

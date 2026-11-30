@@ -18,9 +18,9 @@ import (
 	"github.com/hasankaradmir/karga-sdk/resource"
 )
 
-// fake is a karga-server stand-in: canned answers, and the requests it got. It is served by the
+// fake is a karga-agent stand-in: canned answers, and the requests it got. It is served by the
 // SDK's real HTTP layer on a unix socket, so the CLI goes through the same client as in production.
-// What karga-server does with the requests is tested in karga-server.
+// What karga-agent does with the requests is tested in karga-agent.
 type fake struct {
 	gatewayApply api.GatewayApplyRequest
 	mu           sync.Mutex
@@ -261,7 +261,7 @@ func (f *fake) ListGatewayHistory(context.Context) ([]api.GatewayRevision, error
 
 var _ api.Backend = (*fake)(nil)
 
-// cliEnv runs CLI commands against a fake karga-server on a unix socket.
+// cliEnv runs CLI commands against a fake karga-agent on a unix socket.
 type cliEnv struct {
 	t      *testing.T
 	f      *fake

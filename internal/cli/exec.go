@@ -19,7 +19,7 @@ func newExecCmd(a *app) *cobra.Command {
 		Short: "Run a command in a workload's container (default: an interactive sh)",
 		Long: "Run a command in a workload's container (default: an interactive sh).\n\n" +
 			"karga exits with the command's exit code; 125 when it could not run the command\n" +
-			"(karga-server unavailable, no such release or workload), 2 for wrong arguments.",
+			"(karga-agent unavailable, no such release or workload), 2 for wrong arguments.",
 		Example: "  karga exec shop web -- ls /data\n" +
 			"  karga exec shop db -it -- psql -U app\n" +
 			"  karga exec shop web            # interactive sh",

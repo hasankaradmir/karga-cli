@@ -4,9 +4,9 @@ Package management for containers on a **single host**, without Kubernetes.
 
 karga renders a versioned package (templates + values + schema) into its own small resource model
 (Workload, Service, Volume, Network, Config, Secret), applies it to Docker, and keeps every install,
-upgrade and rollback as an immutable revision in karga-server's state.
+upgrade and rollback as an immutable revision in karga-agent's state.
 
-karga is two programs: **[karga-server](https://github.com/hasankaradmir/karga-server)** owns the
+karga is two programs: **[karga-agent](https://github.com/hasankaradmir/karga-agent)** owns the
 state, talks to Docker and keeps every release running as declared (it repairs removed, stopped,
 unhealthy or hand-changed containers); the **karga** CLI, in this repository, is its client on a
 local unix socket. Both use [karga-sdk](https://github.com/hasankaradmir/karga-sdk), which also
@@ -34,17 +34,17 @@ only lints and renders packages).
 
 ## Requirements
 
-- karga-server on a Linux host with a local Docker Engine and systemd.
+- karga-agent on a Linux host with a local Docker Engine and systemd.
 - The CLI runs on Linux and macOS. On macOS it writes, lints and renders packages; to manage a
   server, run karga on its host (`ssh host karga …`). Go 1.27 to build.
 
 ## Install
 
-karga-server first, on the Linux host it manages (a systemd service; see its
-[README](https://github.com/hasankaradmir/karga-server#install)):
+karga-agent first, on the Linux host it manages (a systemd service; see its
+[README](https://github.com/hasankaradmir/karga-agent#install)):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-server/master/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-agent/master/scripts/install.sh | sh
 sudo usermod -aG karga $USER      # then log in again: members of the karga group may use karga
 ```
 
@@ -57,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-cli/master/scri
 
 The CLI finds the server's socket at `/run/karga/karga.sock`, or at `--socket` / `KARGA_SOCKET`.
 Without the server every command but `create`, `lint`, `template`, `show`, `completion` and
-`version` stops with `karga-server is not running`. The CLI and the server work together when they
+`version` stops with `karga-agent is not running`. The CLI and the server work together when they
 speak the same API version (`karga version` shows both).
 
 Without a published release, `make dist` in both repositories builds the release archives and the
@@ -95,7 +95,7 @@ Every command accepts `-o text|json|yaml` (streams write one JSON document per l
 writes the containers' own lines and refuses `-o json`/`yaml` with exit 2) and exits
 with a code scripts can test (`USAGE.md`, "Output and exit codes"); commands that delete data or
 expose services ask first, or need `--yes` in a script. `--debug` writes logs to stderr (`--log-format json` for structured
-logs). The state lives in karga-server's `KARGA_HOME` (`/var/lib/karga` for the service; the server's
+logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the service; the server's
 `--home` or `KARGA_HOME`, else `~/.local/share/karga`). Below, `$KARGA_HOME` means that directory.
 
 ## Commands
@@ -106,9 +106,9 @@ logs). The state lives in karga-server's `KARGA_HOME` (`/var/lib/karga` for the 
 | `lint <package>...` | Validate `Package.yaml`, values and schema, render and check every resource |
 | `template <release> <package>` | Render locally; Secret and writeOnly values are shown as `<redacted>` unless `--show-secrets` |
 | `show package\|values\|readme <package>` | Show package metadata, default values or README |
-| `version` | Versions of karga and karga-server and their API version (exit code 3 if they do not work together) |
-| `reconcile <release>` | Repair now: bring what runs back to the current revision (karga-server also does it on its own) |
-| `pause\|resume <release>` | Stop or restart karga-server's repairs of a release (maintenance) |
+| `version` | Versions of karga and karga-agent and their API version (exit code 3 if they do not work together) |
+| `reconcile <release>` | Repair now: bring what runs back to the current revision (karga-agent also does it on its own) |
+| `pause\|resume <release>` | Stop or restart karga-agent's repairs of a release (maintenance) |
 | `events [release]` | Commands and repairs, oldest first (`-f` follows, `-n` how many) |
 | `install <release> <package>` | Install. Re-running with the same package and values does nothing |
 | `upgrade <release> <package>` | Apply new values or a new package version. `--reuse-values`, `--install`, `--strategy`, `--delete-volumes` |
@@ -129,8 +129,8 @@ logs). The state lives in karga-server's `KARGA_HOME` (`/var/lib/karga` for the 
 | `completion bash\|zsh\|fish\|powershell` | Shell completion |
 
 `install`, `upgrade` and `rollback` take `--dry-run`, `--verbose` (every changed field of the
-plan), `--timeout` (how long to wait for workloads; karga-server's default `5m`), `--history-max`
-(revisions kept; karga-server's default 10) and `--force`; they show their progress on stderr. A package's `NOTES.txt` (a template) is shown after install and upgrade. Tables are
+plan), `--timeout` (how long to wait for workloads; karga-agent's default `5m`), `--history-max`
+(revisions kept; karga-agent's default 10) and `--force`; they show their progress on stderr. A package's `NOTES.txt` (a template) is shown after install and upgrade. Tables are
 colored on a terminal (`--color auto|always|never`, `NO_COLOR`). Values come from the package defaults, then each `-f/--values` file in
 order, then `--set` and `--set-string`; `--set a=null` deletes a default.
 
@@ -270,7 +270,7 @@ Before any change karga pulls every image it needs, so a bad tag fails without t
 
 Traffic goes through karga's Envoys: a release proxy per release with Services, and the host
 gateway. How they route, switch a replace without losing requests, serve TLS and what they cost is
-in karga-server's [README](https://github.com/hasankaradmir/karga-server#traffic-through-kargas-envoys).
+in karga-agent's [README](https://github.com/hasankaradmir/karga-agent#traffic-through-kargas-envoys).
 
 If a recreate fails, the failed container is stopped (but kept for `docker logs`) and the revision is
 marked failed. The previous revision stays current, but its container was replaced: the workload is
@@ -280,24 +280,24 @@ migrations. Changing a Network or Volume spec in an upgrade is refused.
 
 ## State and security
 
-karga-server keeps the state (YAML files under `$KARGA_HOME/state`) and runs as an unprivileged
+karga-agent keeps the state (YAML files under `$KARGA_HOME/state`) and runs as an unprivileged
 user; access to its socket is as powerful as access to Docker. Backups (a copy of `$KARGA_HOME`,
 `karga volume backup|restore`), the state key and the security model are described in
-karga-server's [README](https://github.com/hasankaradmir/karga-server#state).
+karga-agent's [README](https://github.com/hasankaradmir/karga-agent#state).
 
 ## Development
 
 ```bash
-make test     # unit tests: the CLI against a fake karga-server behind karga-sdk's HTTP handler
+make test     # unit tests: the CLI against a fake karga-agent behind karga-sdk's HTTP handler
 make lint     # golangci-lint
 make build    # bin/karga
 ```
 
 The CLI depends only on [karga-sdk](https://github.com/hasankaradmir/karga-sdk) (the API, the
-package engine, plans). What the server does with requests is tested in karga-server, whose e2e
+package engine, plans). What the server does with requests is tested in karga-agent, whose e2e
 tests build this CLI.
 
-The CLI is a driving adapter of karga-server's API: `internal/cli` holds the commands (flags,
+The CLI is a driving adapter of karga-agent's API: `internal/cli` holds the commands (flags,
 confirmation, exit codes), `internal/output` how answers are shown (tables, colored states, JSON and
 YAML, plans); `output` knows no command (depguard).
 
@@ -308,7 +308,7 @@ section as notes; publish it to make it the latest release.
 Documentation:
 
 - [USAGE.md](USAGE.md): how to use karga, scenario by scenario.
-- karga-server's [docs/](https://github.com/hasankaradmir/karga-server/tree/master/docs): how karga
+- karga-agent's [docs/](https://github.com/hasankaradmir/karga-agent/tree/master/docs): how karga
   works, the roadmap and architecture decisions.
 
 ## License

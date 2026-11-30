@@ -7,7 +7,7 @@
 #   KARGA_DOWNLOAD_URL  download from here instead of GitHub (a mirror, or file:// for a local build)
 #   KARGA_SKIP_SIGNATURE=1  do not verify the signature (a local build has none)
 #
-# karga needs karga-server on the host it manages: https://github.com/hasankaradmir/karga-server
+# karga needs karga-agent on the host it manages: https://github.com/hasankaradmir/karga-agent
 set -eu
 
 repo=hasankaradmir/karga-cli

@@ -31,8 +31,8 @@ func addCommonFlags(cmd *cobra.Command, c *commonFlags) {
 	f := cmd.Flags()
 	f.BoolVar(&c.dryRun, "dry-run", false, "show the deployment plan without changing anything")
 	f.BoolVarP(&c.verbose, "verbose", "v", false, "show every changed field of the plan")
-	f.DurationVar(&c.timeout, "timeout", 0, "how long to wait for workloads to become ready (default: karga-server's, 5m)")
-	f.IntVar(&c.historyMax, "history-max", 0, "revisions to keep per release, 0 = unlimited (default: karga-server's, 10)")
+	f.DurationVar(&c.timeout, "timeout", 0, "how long to wait for workloads to become ready (default: karga-agent's, 5m)")
+	f.IntVar(&c.historyMax, "history-max", 0, "revisions to keep per release, 0 = unlimited (default: karga-agent's, 10)")
 	f.BoolVar(&c.force, "force", false, "continue after an interrupted operation whose process is gone")
 }
 
