@@ -67,6 +67,9 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 		return printPlan(a.stdout, res.Plan, res.Release, res.From, res.Revision)
 	case res.DryRun:
 		return printPlanSummary(a.stdout, res.Plan, res.Release, res.From, res.Revision)
+	case res.NoOp && verb == "upgraded":
+		_, err := fmt.Fprintf(a.stdout, "Release %q has no changes: it runs this package and these values (revision %d stays; --force makes a new one).\n", res.Release, res.Revision)
+		return err
 	case res.NoOp:
 		_, err := fmt.Fprintf(a.stdout, "Release %q is already installed with the same package and values (revision %d).\n", res.Release, res.Revision)
 		return err
