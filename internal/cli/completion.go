@@ -35,7 +35,7 @@ func completeRelease(a *app, _ []string) ([]string, cobra.ShellCompDirective) {
 }
 
 // completeResource offers the applied resources of kind of the release in args[0].
-func completeResource(kind string) completer {
+func completeResource(kind resource.Kind) completer {
 	return func(a *app, args []string) ([]string, cobra.ShellCompDirective) {
 		return a.ask(func(ctx context.Context, b api.Backend) []string {
 			applied, _ := b.Resources(ctx, api.ReleaseRequest{Name: args[0]})

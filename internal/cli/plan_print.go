@@ -48,7 +48,7 @@ func printPlanSummary(w io.Writer, p api.Plan, releaseName string, from, to int)
 		if !ok {
 			continue
 		}
-		fmt.Fprintf(&b, "  %s %s %s", sym, strings.ToUpper(c.Kind), c.Name)
+		fmt.Fprintf(&b, "  %s %s %s", sym, strings.ToUpper(string(c.Kind)), c.Name)
 		if c.Strategy != "" {
 			fmt.Fprintf(&b, " (%s)", c.Label())
 		}
@@ -77,9 +77,9 @@ func printPlan(w io.Writer, p api.Plan, releaseName string, from, to int) error 
 	b.WriteString("\nChanges:\n")
 	for _, c := range p.Changes {
 		if c.Strategy != "" {
-			fmt.Fprintf(&b, "\n  %s %s (%s)\n", strings.ToUpper(c.Kind), c.Name, c.Label())
+			fmt.Fprintf(&b, "\n  %s %s (%s)\n", strings.ToUpper(string(c.Kind)), c.Name, c.Label())
 		} else {
-			fmt.Fprintf(&b, "\n  %s %s\n", strings.ToUpper(c.Kind), c.Name)
+			fmt.Fprintf(&b, "\n  %s %s\n", strings.ToUpper(string(c.Kind)), c.Name)
 		}
 		switch c.Action {
 		case api.ActionUpdate:
