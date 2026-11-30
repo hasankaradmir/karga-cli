@@ -111,8 +111,8 @@ The example packages used below (`examples/redis`, `examples/postgres`) are in
 ```console
 $ systemctl status karga-server
 $ karga version
-karga v0.1.1 (commit 55fb34d8c63c, go1.27.4, API 4.1)
-karga-server v0.1.0 (API 4.1)
+karga v0.1.1 (commit 8e7ec3a1b2c4, go1.27.4, API 6.0)
+karga-server v0.1.1 (API 6.0)
 $ journalctl -u karga-server -f          # the server's log
 ```
 
@@ -127,7 +127,7 @@ Error: karga-server is not running (no server on /run/karga/karga.sock): start i
 ```
 
 The CLI and the server work together when they speak the same major API version (`karga
-version` shows both, e.g. `3.0` and `3.1`), whatever their release versions; otherwise every
+version` shows both, e.g. `6.0` and `6.1`), whatever their release versions; otherwise every
 command stops with `karga speaks API N, karga-server API M: upgrade ...` (exit code 3). A newer
 CLI still works with an older server of the same major; what the server lacks fails with a
 message to upgrade it. Every operation records the user of the CLI that asked

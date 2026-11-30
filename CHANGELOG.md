@@ -40,6 +40,7 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
   `listener list` shows them in OPTIONS.
 
 ### Changed
+- USAGE.md: the `karga version` example and the compatibility example name API 6.
 - `karga upgrade` with nothing to change says `Release "r" has no changes` (revision N stays) and
   makes no revision; `--force` makes one anyway.
 - Golden files pin the JSON and YAML output of `list`, `status`, `history`, `events`, `get values`,
