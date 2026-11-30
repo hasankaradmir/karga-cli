@@ -17,7 +17,7 @@ type versionReport struct {
 	version.Info
 	// API is the CLI's API version, Major.Minor.
 	API string `json:"api"`
-	// Server is karga-server's, nil when it does not answer; ServerError then says why.
+	// Server is karga-agent's, nil when it does not answer; ServerError then says why.
 	Server      *api.ServerVersion `json:"server,omitempty"`
 	ServerError string             `json:"serverError,omitempty"`
 }
@@ -25,7 +25,7 @@ type versionReport struct {
 func newVersionCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Print the versions of karga and karga-server",
+		Short: "Print the versions of karga and karga-agent",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			v := versionReport{Info: version.Current(), API: api.Version}
@@ -40,7 +40,7 @@ func newVersionCmd(a *app) *cobra.Command {
 			cancel()
 			var mismatch error
 			if v.Server != nil && !api.Compatible(v.Server.API) {
-				mismatch = fmt.Errorf("%w: karga speaks API %s and karga-server API %s: upgrade the older one", api.ErrIncompatible, v.API, v.Server.API)
+				mismatch = fmt.Errorf("%w: karga speaks API %s and karga-agent API %s: upgrade the older one", api.ErrIncompatible, v.API, v.Server.API)
 			}
 			if a.out().Structured() {
 				if err := a.out().Write(v); err != nil {
@@ -59,7 +59,7 @@ func newVersionCmd(a *app) *cobra.Command {
 			if v.Server != nil {
 				server = fmt.Sprintf("%s (API %s)", v.Server.Version, v.Server.API)
 			}
-			if _, err := fmt.Fprintf(a.stdout, "karga-server %s\n", server); err != nil {
+			if _, err := fmt.Fprintf(a.stdout, "karga-agent %s\n", server); err != nil {
 				return err
 			}
 			return mismatch

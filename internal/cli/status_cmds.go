@@ -140,7 +140,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		_, _ = fmt.Fprintf(a.stdout, "\nWARNING: operation still marked running: %s\n", rep.Interrupted)
 	}
 	if rc := rep.Reconcile; rc != nil && len(rc.GaveUp) > 0 {
-		_, _ = fmt.Fprintf(a.stdout, "\nkarga-server gave up repairing (karga reconcile %s retries):\n", r.Name)
+		_, _ = fmt.Fprintf(a.stdout, "\nkarga-agent gave up repairing (karga reconcile %s retries):\n", r.Name)
 		for _, what := range slices.Sorted(maps.Keys(rc.GaveUp)) {
 			_, _ = fmt.Fprintf(a.stdout, "  %s: %s\n", what, rc.GaveUp[what])
 		}
@@ -149,8 +149,8 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 }
 
 func newReconcileCmds(a *app) []*cobra.Command {
-	return []*cobra.Command{newReconcileCmd(a), newPauseCmd(a, "pause", "Stop karga-server from repairing a release (for maintenance)", true),
-		newPauseCmd(a, "resume", "Let karga-server repair a release again", false), newEventsCmd(a)}
+	return []*cobra.Command{newReconcileCmd(a), newPauseCmd(a, "pause", "Stop karga-agent from repairing a release (for maintenance)", true),
+		newPauseCmd(a, "resume", "Let karga-agent repair a release again", false), newEventsCmd(a)}
 }
 
 func newReconcileCmd(a *app) *cobra.Command {
@@ -158,7 +158,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 	reconcile := &cobra.Command{
 		Use:   "reconcile <release>",
 		Short: "Repair a release now: bring what runs back to its current revision",
-		Long: "karga-server does this on its own after container events and every 30 seconds. This runs it now\n" +
+		Long: "karga-agent does this on its own after container events and every 30 seconds. This runs it now\n" +
 			"and forgets earlier failed repairs. It never changes the revision or the values. A Volume missing\n" +
 			"in Docker is not created: its files are gone. --empty-volumes creates it, empty; 'karga volume\n" +
 			"restore' then puts a backup back.",
@@ -218,7 +218,7 @@ func newPauseCmd(a *app, use, short string, paused bool) *cobra.Command {
 				return err
 			}
 			return a.out().Report(map[string]any{"release": args[0], "paused": paused},
-				"Release %q %sd: karga-server %s repair it.\n", args[0], use, map[bool]string{true: "does not", false: "will"}[paused])
+				"Release %q %sd: karga-agent %s repair it.\n", args[0], use, map[bool]string{true: "does not", false: "will"}[paused])
 		},
 	}
 }
@@ -228,7 +228,7 @@ func newEventsCmd(a *app) *cobra.Command {
 	var follow bool
 	events := &cobra.Command{
 		Use:   "events [release]",
-		Short: "Show what was done to releases, oldest first: commands and karga-server's repairs",
+		Short: "Show what was done to releases, oldest first: commands and karga-agent's repairs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := ""
@@ -268,7 +268,7 @@ func newEventsCmd(a *app) *cobra.Command {
 
 // eventRows renders operations for karga events; running ones show as such.
 
-// followEvents prints what karga-server's event stream sends after the operations shown (ops):
+// followEvents prints what karga-agent's event stream sends after the operations shown (ops):
 // each one that begins, and once more each one shown running when it has ended.
 func (a *app) followEvents(ctx context.Context, s api.Backend, name string, ops []api.Operation) error {
 	shown := map[int64]api.OperationStatus{}
@@ -330,7 +330,7 @@ func eventRows(ops []api.Operation) [][]string {
 		what = truncate(what, 100)
 		user := op.Actor
 		if user == "" {
-			user = "-" // recorded before karga-server knew its clients
+			user = "-" // recorded before karga-agent knew its clients
 		}
 		rows = append(rows, []string{when(op.StartedAt), op.Release, string(op.Type), strconv.Itoa(op.Revision), user, string(op.Status), what})
 	}

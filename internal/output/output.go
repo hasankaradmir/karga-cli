@@ -1,4 +1,4 @@
-// Package output is how the karga CLI shows what karga-server answers: tables for people, colored
+// Package output is how the karga CLI shows what karga-agent answers: tables for people, colored
 // state words, JSON and YAML for programs, plans and their diffs. It knows no command.
 package output
 
@@ -179,7 +179,7 @@ func (p Printer) Table(header string, rows [][]string) error {
 	return err
 }
 
-// Printable shows the control characters of s, text karga-server sent (an error, an event's
+// Printable shows the control characters of s, text karga-agent sent (an error, an event's
 // detail), as escapes: an escape sequence in it cannot rewrite or recolor the terminal. Line
 // breaks and tabs stay.
 func Printable(s string) string {

@@ -5,6 +5,11 @@ All notable changes are listed here, newest first ([Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed (names)
+- **karga-server is now karga-agent**: `karga version` names it (`karga-agent v… (API …)`), and so
+  do the messages (`karga-agent is not running … systemctl start karga-agent`) and the docs. The
+  API (6.0) does not change.
+
 ### Removed
 - **Breaking (API 5.0, karga-server of API 5 needed):** the gateway settings change through the
   document only: `karga gateway edit`, or `get`, `diff -f` and `apply -f`. `gateway set access-log`,

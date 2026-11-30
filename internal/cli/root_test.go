@@ -16,7 +16,7 @@ import (
 )
 
 // run runs karga with args. Without --socket it points at a socket nothing listens on, so the tests
-// never reach a karga-server running on the machine.
+// never reach a karga-agent running on the machine.
 func run(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 	if !slices.Contains(args, "--socket") {
@@ -68,7 +68,7 @@ func TestDebugLogsToStderr(t *testing.T) {
 	if !strings.Contains(errOut, "socket="+sock) {
 		t.Fatalf("debug log missing on stderr: %q", errOut)
 	}
-	if strings.Contains(out, "karga-server") && strings.Contains(out, "socket=") {
+	if strings.Contains(out, "karga-agent") && strings.Contains(out, "socket=") {
 		t.Fatalf("log leaked to stdout: %q", out)
 	}
 }
@@ -83,14 +83,14 @@ func TestInvalidOutput(t *testing.T) {
 
 func TestVersionAsksTheServer(t *testing.T) {
 	e := newCLIEnv(t)
-	if out := e.mustRun("version"); !strings.Contains(out, "karga-server dev") {
+	if out := e.mustRun("version"); !strings.Contains(out, "karga-agent dev") {
 		t.Fatalf("version:\n%s", out)
 	}
 	out, _, err := run(t, "--socket", filepath.Join(t.TempDir(), "none.sock"), "version")
-	if err != nil || !strings.Contains(out, "karga-server not running") {
+	if err != nil || !strings.Contains(out, "karga-agent not running") {
 		t.Fatalf("without a server: %v\n%s", err, out)
 	}
-	if _, _, err := run(t, "--socket", filepath.Join(t.TempDir(), "none.sock"), "list"); err == nil || !strings.Contains(err.Error(), "karga-server is not running") {
+	if _, _, err := run(t, "--socket", filepath.Join(t.TempDir(), "none.sock"), "list"); err == nil || !strings.Contains(err.Error(), "karga-agent is not running") {
 		t.Fatalf("list without a server: %v", err)
 	}
 }

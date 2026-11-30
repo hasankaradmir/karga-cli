@@ -1,4 +1,4 @@
-// Package version reports the build of karga and karga-server.
+// Package version reports the build of karga and karga-agent.
 package version
 
 import (

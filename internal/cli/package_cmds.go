@@ -57,7 +57,7 @@ func (v *valueOpts) options(release string) packages.Options {
 	return packages.Options{ReleaseName: release, Values: packages.ValueSources{Files: v.files, Sets: v.sets}, Strict: v.strict}
 }
 
-// input reads the values files: karga-server cannot read the client's files.
+// input reads the values files: karga-agent cannot read the client's files.
 func (v *valueOpts) input() (api.ValuesInput, error) {
 	in := api.ValuesInput{Strict: v.strict}
 	for _, s := range v.sets {

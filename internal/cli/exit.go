@@ -18,12 +18,12 @@ import (
 const (
 	ExitFailure     = 1 // any other failure
 	ExitUsage       = 2 // wrong arguments or flags
-	ExitUnavailable = 3 // karga-server is not running, does not answer in time, speaks another API, or cannot reach its runtime
+	ExitUnavailable = 3 // karga-agent is not running, does not answer in time, speaks another API, or cannot reach its runtime
 	ExitNotFound    = 4 // the release, revision or resource does not exist
 	ExitConflict    = 5 // another operation holds the release, or it exists already
 	ExitUnhealthy   = 6 // karga status: the release is not deployed and healthy
-	ExitDetached    = 7 // karga stopped waiting (Ctrl-C); the operation goes on in karga-server
-	// ExitExec is karga exec's own failure (karga-server unavailable, no such workload): the
+	ExitDetached    = 7 // karga stopped waiting (Ctrl-C); the operation goes on in karga-agent
+	// ExitExec is karga exec's own failure (karga-agent unavailable, no such workload): the
 	// command's codes, 1 to 7 too, are its own, so karga's are kept apart, as docker run does.
 	ExitExec = 125
 )
@@ -85,11 +85,11 @@ func Hint(err error) string {
 	case errors.Is(err, api.ErrDetached):
 		return "karga events <release> -f follows it; karga status <release> shows where it got"
 	case errors.Is(err, api.ErrDisconnected):
-		return "a change karga-server was making goes on, or resumes when it starts again: karga events <release> -f follows it"
+		return "a change karga-agent was making goes on, or resumes when it starts again: karga events <release> -f follows it"
 	case errors.Is(err, api.ErrUnavailable):
-		return "karga-server cannot reach Docker: is the daemon running? (sudo systemctl status docker)"
+		return "karga-agent cannot reach Docker: is the daemon running? (sudo systemctl status docker)"
 	case errors.Is(err, fs.ErrPermission):
-		return "your user may not use karga-server's socket: add it to the karga group (sudo usermod -aG karga $USER), then log in again"
+		return "your user may not use karga-agent's socket: add it to the karga group (sudo usermod -aG karga $USER), then log in again"
 	}
 	switch api.ReasonOf(err) {
 	case api.ReasonLocked:
@@ -98,7 +98,7 @@ func Hint(err error) string {
 		return "the release exists: karga upgrade changes it, or install it under another name"
 	case api.ReasonPortInUse:
 		return "another program or release holds the port: free it, or use another one"
-	default: // interrupted, needs-confirmation: karga-server's message says what to do
+	default: // interrupted, needs-confirmation: karga-agent's message says what to do
 		return ""
 	}
 }
