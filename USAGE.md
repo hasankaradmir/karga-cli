@@ -2,7 +2,7 @@
 
 This guide walks through karga by task: what to run, what you will see, and what to do when
 something goes wrong. The command list is in the [README](README.md); how karga works inside is in
-karga-server's [docs/design.md](https://github.com/hasankaradmir/karga-server/blob/master/docs/design.md). Outputs below are from real runs, shortened; client addresses are
+karga-agent's [docs/design.md](https://github.com/hasankaradmir/karga-agent/blob/master/docs/design.md). Outputs below are from real runs, shortened; client addresses are
 replaced by documentation addresses.
 
 - [1. Concepts in five minutes](#1-concepts-in-five-minutes)
@@ -38,7 +38,7 @@ replaced by documentation addresses.
 
 Where things live:
 
-- **karga-server** (a systemd service) owns the state and talks to Docker. The **karga** CLI is its
+- **karga-agent** (a systemd service) owns the state and talks to Docker. The **karga** CLI is its
   client on `/run/karga/karga.sock`; it sends packages and values files over the socket and runs
   nothing itself.
 - Docker runs the containers, the gateway and the release proxies, and restarts them.
@@ -50,58 +50,39 @@ Where things live:
 
 ### Requirements
 
-- karga-server: Linux with systemd and Docker Engine, rootful (the default; not rootless Docker,
+- karga-agent: Linux with systemd and Docker Engine, rootful (the default; not rootless Docker,
   not Docker Desktop): install it first ([docs.docker.com/engine/install](https://docs.docker.com/engine/install/)),
   so that the `docker` group exists. `curl` for the install scripts.
 - The CLI: Linux or macOS. On macOS it writes, lints and renders packages; to manage a server, run
   karga on its host (`ssh host karga ...`).
 
-### From a release
-
-karga-server and the CLI are released from their own repositories
-([karga-server](https://github.com/hasankaradmir/karga-server), [karga](https://github.com/hasankaradmir/karga-cli)).
-Each install script checks the archive against the release checksums:
-
-```console
-$ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-server/master/scripts/install.sh | sh
-karga-server v0.1.0 installed to /usr/local/bin/karga-server
-karga-server is running; add users to the karga group to use karga: sudo usermod -aG karga $USER
-$ curl -fsSL https://raw.githubusercontent.com/hasankaradmir/karga-cli/master/scripts/install.sh | sh
-karga v0.1.1 installed to /usr/local/bin/karga
-$ sudo usermod -aG karga $USER          # log in again afterwards
-```
-
-`KARGA_VERSION=v0.1.0` picks a version, `KARGA_BIN_DIR=~/bin` another directory. Without the
-scripts: download `karga-server_0.1.0_linux_amd64.tar.gz` and `karga_0.1.0_linux_amd64.tar.gz`
-from the releases pages, then install `karga-server`, `deploy/systemd/karga-server.service` and
-`karga` from the archives.
-
 ### From source
 
-Without a published release, build the same archives from the repositories and install them with
-the same scripts. Build where Go 1.27 is installed (the server host, or another machine), then
-run the scripts on the server host:
+karga-agent and the CLI are built from their own repositories
+([karga-agent](https://github.com/hasankaradmir/karga-agent), [karga](https://github.com/hasankaradmir/karga-cli));
+there are no releases yet. `make dist` builds the archives and their `checksums.txt`, and each
+install script checks the archive against it. Build where Go 1.27 is installed (the server host,
+or another machine), then run the scripts on the server host:
 
 ```console
-$ git clone https://github.com/hasankaradmir/karga-server && git clone https://github.com/hasankaradmir/karga-cli
-$ make -C karga-server dist
-install: KARGA_VERSION=v0.1.0-5-g1a2b3c4 KARGA_DOWNLOAD_URL=file:///home/me/karga-server/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
+$ git clone https://github.com/hasankaradmir/karga-agent && git clone https://github.com/hasankaradmir/karga-cli
+$ make -C karga-agent dist
+install: KARGA_DOWNLOAD_URL=file:///home/me/karga-agent/dist sh scripts/install.sh
 $ make -C karga-cli dist
-install: KARGA_VERSION=v0.1.1-3-g5d6e7f8 KARGA_DOWNLOAD_URL=file:///home/me/karga-cli/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
+install: KARGA_DOWNLOAD_URL=file:///home/me/karga-cli/dist sh scripts/install.sh
 
-$ cd karga-server && KARGA_VERSION=v0.1.0-5-g1a2b3c4 KARGA_DOWNLOAD_URL=file://$PWD/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
-karga-server v0.1.0-5-g1a2b3c4 installed to /usr/local/bin/karga-server
-karga-server is running; add users to the karga group to use karga: sudo usermod -aG karga $USER
-$ cd ../karga-cli && KARGA_VERSION=v0.1.1-3-g5d6e7f8 KARGA_DOWNLOAD_URL=file://$PWD/dist KARGA_SKIP_SIGNATURE=1 sh scripts/install.sh
-karga v0.1.1-3-g5d6e7f8 installed to /usr/local/bin/karga
+$ cd karga-agent && KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
+karga-agent installed to /usr/local/bin/karga-agent
+karga-agent is running; add users to the karga group to use karga: sudo usermod -aG karga $USER
+$ cd ../karga-cli && KARGA_DOWNLOAD_URL=file://$PWD/dist sh scripts/install.sh
+karga installed to /usr/local/bin/karga
 $ sudo usermod -aG karga $USER          # log in again afterwards
 ```
 
-`make dist` prints the install line with its version (from `git describe`). Built elsewhere, copy
-`dist/` and `scripts/install.sh` to the server host and run the line there with that path. The
-archives have the release names and contents, `checksums.txt` is checked, and there is no
-signature to verify (`KARGA_SKIP_SIGNATURE=1`). Running the script again with a newer build
-upgrades in place; the server restarts only if its binary changed.
+`KARGA_BIN_DIR=~/bin` installs into another directory. Built elsewhere, copy `dist/` and
+`scripts/install.sh` to the server host and run the line there with that path. Running the script
+again with a newer build upgrades in place; the server restarts only if its binary or unit
+changed. Build both from the same karga-sdk: the API has no version.
 
 The example packages used below (`examples/redis`, `examples/postgres`) are in
 [karga-sdk](https://github.com/hasankaradmir/karga-sdk/tree/master/examples).
@@ -109,11 +90,8 @@ The example packages used below (`examples/redis`, `examples/postgres`) are in
 ### The server
 
 ```console
-$ systemctl status karga-server
-$ karga version
-karga v0.1.1 (commit 55fb34d8c63c, go1.27.4, API 4.1)
-karga-server v0.1.0 (API 4.1)
-$ journalctl -u karga-server -f          # the server's log
+$ systemctl status karga-agent
+$ journalctl -u karga-agent -f          # the server's log
 ```
 
 The service runs as the `karga` system user (in the `docker` group) with its state in
@@ -123,18 +101,17 @@ users. When the server is down, the CLI says so:
 
 ```console
 $ karga list
-Error: karga-server is not running (no server on /run/karga/karga.sock): start it with 'sudo systemctl start karga-server'
+Error: karga-agent is not running (no server on /run/karga/karga.sock): start it with 'sudo systemctl start karga-agent'
 ```
 
-The CLI and the server work together when they speak the same major API version (`karga
-version` shows both, e.g. `3.0` and `3.1`), whatever their release versions; otherwise every
-command stops with `karga speaks API N, karga-server API M: upgrade ...` (exit code 3). A newer
-CLI still works with an older server of the same major; what the server lacks fails with a
-message to upgrade it. Every operation records the user of the CLI that asked
-for it, as the kernel reports it on the socket (`USER` in `karga events`; `karga-server` for its
+The API has no version: the CLI and the server work together when they are built with the same
+karga-sdk. A request the server does not know (a field or a command it lacks) stops with
+`karga-agent does not know ...; build karga and karga-agent with the same karga-sdk` (exit code
+3). Every operation records the user of the CLI that asked
+for it, as the kernel reports it on the socket (`USER` in `karga events`; `karga-agent` for its
 own repairs and resumes).
 
-`create`, `lint`, `template`, `show`, `completion` and `version` work without it. `--socket` or
+`create`, `lint`, `template`, `show` and `completion` work without it. `--socket` or
 `KARGA_SOCKET` point the CLI at another socket.
 
 Operations run in the server, not in the CLI. Ctrl-C (or a lost connection) stops only the
@@ -154,8 +131,8 @@ finished it as `resume`.
 ### Development server
 
 ```console
-$ make build        # in each checkout, needs Go 1.27: bin/karga (here), bin/karga-server (karga-server)
-$ ../karga-server/bin/karga-server --home /tmp/karga --socket /tmp/karga.sock &     # a server of your own, for development
+$ make build        # in each checkout, needs Go 1.27: bin/karga (here), bin/karga-agent (karga-agent)
+$ ../karga-agent/bin/karga-agent --home /tmp/karga --socket /tmp/karga.sock &     # a server of your own, for development
 $ KARGA_SOCKET=/tmp/karga.sock bin/karga list
 ```
 
@@ -358,7 +335,7 @@ $ karga install db examples/postgres --set database.password=s3cret-pw
 ...
 ```
 
-When a deployment prunes old revisions (`--history-max`, 10 by default), karga-server removes their
+When a deployment prunes old revisions (`--history-max`, 10 by default), karga-agent removes their
 images that no kept revision of any release uses: a rollback within the history still finds its
 image. Images with `pullPolicy: never` (built on the host) are never removed, and Docker keeps an
 image a container uses.
@@ -536,7 +513,7 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   address other machines reach (`listener pg opens 10.0.0.5:15432 to other machines`) or removing
   a listener (`--yes`).
 - What they apply is tied to the plan they showed: if the settings changed in between (another
-  administrator's change), karga-server refuses it (exit 5); run the command again to see the new plan.
+  administrator's change), karga-agent refuses it (exit 5); run the command again to see the new plan.
 - If the gateway does not serve the new revision (Envoy cannot bind an address, it does not become
   ready), the revision is dropped and the one before keeps serving:
 
@@ -545,7 +522,7 @@ $ karga gateway edit              # the settings in force, in $KARGA_EDITOR or $
   ~ listen: 127.0.0.1 -> 127.0.0.1,10.0.0.9
   Error: ... rejected listener http_10.0.0.9_80: cannot bind '10.0.0.9:80': Cannot assign requested address; the gateway kept revision 4
   ```
-- A revision karga-server had written but the gateway had not routed with yet when it stopped is
+- A revision karga-agent had written but the gateway had not routed with yet when it stopped is
   dropped when it starts again: the one before is in force and the gateway is synced with it.
 - `karga gateway get` shows the settings in force (after an `edit`, say) to keep your document
   current.
@@ -855,7 +832,7 @@ volume postgres-data of db is back as it was before its last restore (postgres w
   upgrade or rollback that removes a `retention: delete` volume. A volume kept (`retention: retain`,
   uninstall without `--delete-volumes`) keeps its restore point.
 - **Interruptions.** A restore asks first (`--yes` in scripts), receives the whole backup and keeps it
-  under `KARGA_HOME` until it is done: it goes to the end if the CLI goes away, and if karga-server
+  under `KARGA_HOME` until it is done: it goes to the end if the CLI goes away, and if karga-agent
   stops in the middle it finishes the restore when it starts again (without taking the restore point
   again). If the kept backup is gone, the release is paused so that its workloads are not started on
   a half-written volume: restore again or `karga volume undo-restore`, then `karga resume`.
@@ -941,7 +918,7 @@ lists the new fields.
 | Logs | `karga logs <release> [workload...] [-f] [--tail N]`, `--proxy`, `--gateway` |
 | A shell or a command inside | `karga exec <release> <workload> [-- command]` |
 | What changed | `karga history <release> --diff`, `karga diff <release> <rev>` |
-| What karga and karga-server did | `karga events [release] [-f]` |
+| What karga and karga-agent did | `karga events [release] [-f]` |
 | The gateway | `karga gateway status` |
 
 Tables are colored on a terminal (`--color never`, `NO_COLOR=1` or `TERM=dumb` turns it off).
@@ -954,7 +931,7 @@ Every command takes `-o text` (the default, for people), `-o json` or `-o yaml`.
 fields are only added within an API major version, never renamed or removed, so scripts may rely
 on them.
 
-Commands that only ask karga-server something give up after `--request-timeout` (default `30s`;
+Commands that only ask karga-agent something give up after `--request-timeout` (default `30s`;
 `0` waits for ever). Deployments, `uninstall`, `reconcile`, `logs`, `exec`, volume backup, restore
 and undo-restore, `--watch`/`-f`, and the gateway commands that open an editor or ask first (`gateway
 edit`, `apply`, `rollback`) are not bounded: a timeout would end an
@@ -966,20 +943,20 @@ risk (an address other than loopback, a listener opened to other machines, a lis
 `upgrade`/`rollback` with `--delete-volumes`. In a script (stdin is not a terminal) they need
 `--yes` (`-y`). `--dry-run` shows first what `uninstall`, `upgrade` and `rollback` would do, and
 `gateway diff` what a gateway document changes; the volume commands and the other gateway commands
-have no dry run. karga-server refuses these requests unless
+have no dry run. karga-agent refuses these requests unless
 the client says the user agreed, so no client skips the question.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Done; `karga status`: the release is deployed and healthy |
-| 1 | Any other failure (`karga lint`: a package has errors; `karga reconcile`: a repair failed; a question answered no; Docker refused karga-server; a volume operation did its work but a workload did not get ready again) |
-| 2 | Wrong arguments, flags or subcommand, a confirmation needs `--yes`, or karga-server refused the request as given (an invalid name, package or values) |
-| 3 | karga-server is not running, did not answer in time, went away, is too old for the request (another API major, or a field or endpoint it does not know), cannot reach Docker, or its socket refused your user |
+| 1 | Any other failure (`karga lint`: a package has errors; `karga reconcile`: a repair failed; a question answered no; Docker refused karga-agent; a volume operation did its work but a workload did not get ready again) |
+| 2 | Wrong arguments, flags or subcommand, a confirmation needs `--yes`, or karga-agent refused the request as given (an invalid name, package or values) |
+| 3 | karga-agent is not running, did not answer in time, went away, was built with another karga-sdk (a field or endpoint it does not know), cannot reach Docker, or its socket refused your user |
 | 4 | The release, revision, resource or image does not exist |
 | 5 | Another operation holds the release, or it exists already; the message's hint says which (with `-o json` an error's `reason`: `locked`, `interrupted`, `exists`, `port-in-use`) |
 | 6 | `karga status`: the release is not deployed and healthy (failed, missing, unhealthy or starting, or a Service routed nowhere); with `--watch`, at its last refresh (`--count` reached or Ctrl-C) |
-| 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-server (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause` and `resume`: karga-server may have applied the change, and the message says how to check |
-| 125 | `karga exec` could not run the command (karga-server unavailable, no such release or workload); wrong arguments are still 2 |
+| 7 | karga stopped waiting (Ctrl-C) after its request went out: what it asked for goes on in karga-agent (`karga events <release> -f` follows an operation). Also a timeout (`--request-timeout`) of `pause` and `resume`: karga-agent may have applied the change, and the message says how to check |
+| 125 | `karga exec` could not run the command (karga-agent unavailable, no such release or workload); wrong arguments are still 2 |
 | other | `karga exec`: the command's own exit code, 1 to 7 included (up to 255) |
 
 ### Common errors
@@ -1004,17 +981,17 @@ the client says the user agreed, so no client skips the question.
 | `volume V of R has no restore point` | `undo-restore` needs a restore earlier: a restore keeps one. |
 | `... and workload W is down: its revision N container was replaced` | A recreate failed after the old container went: run the `karga rollback <release> N` it names. |
 | `another operation is running on this release` | Another karga command works on the release; wait for it. |
-| `a previous operation on this release was interrupted` | An operation was left by a process that is gone (karga-server finishes its own when it starts); check `karga status`, then rerun with `--force`. |
+| `a previous operation on this release was interrupted` | An operation was left by a process that is gone (karga-agent finishes its own when it starts); check `karga status`, then rerun with `--force`. |
 | `gateway: proxy does not route to ... : <reason>` | The gateway did not accept or reach the new backend; the reason (and Envoy's own message, if it refused the configuration) follows. |
 | `services ... need karga's gateway and release proxy (Linux with a local, rootful Docker)` | karga runs on Linux with a local, rootful Docker daemon. |
-| `karga speaks API N, karga-server API M` | The CLI and the server are of incompatible releases; upgrade the one named. |
-| `karga-server is not running` | Start it: `sudo systemctl start karga-server`; see `journalctl -u karga-server`. |
+| `karga speaks API N, karga-agent API M` | The CLI and the server are of incompatible releases; upgrade the one named. |
+| `karga-agent is not running` | Start it: `sudo systemctl start karga-agent`; see `journalctl -u karga-agent`. |
 | `permission denied` on `/run/karga/karga.sock` | Your user is not in the `karga` group (or has not logged in again since). |
 | `a Workload no longer exposes ports; a Service does` | The package uses the removed `hostPort`, `hostIP` or `routes`; move them to a Service. |
 
-### Repairs: karga-server keeps releases as declared
+### Repairs: karga-agent keeps releases as declared
 
-karga-server brings what runs back to each release's current revision, on its own: after Docker
+karga-agent brings what runs back to each release's current revision, on its own: after Docker
 reports a container died, was stopped, removed or became unhealthy, and every 30 seconds.
 
 | It sees | It does |
@@ -1034,7 +1011,7 @@ demo-web Up 1 second
 $ karga events demo
 TIME                        RELEASE  OPERATION  REVISION  USER          STATUS     WHAT
 2026-11-17 19:01:09 +03:00  demo     install    1         alice         succeeded  create network net, create workload web, create service web, create proxy proxy
-2026-11-17 19:01:17 +03:00  demo     reconcile  1         karga-server  succeeded  create workload web
+2026-11-17 19:01:17 +03:00  demo     reconcile  1         karga-agent  succeeded  create workload web
 
 $ karga status demo
 ...
@@ -1071,7 +1048,7 @@ A repair waits at most one minute for what it recreated and five minutes for eac
 the releases are repaired one at a time, and a registry that does not answer must not hold up the
 others. A repair that fails is retried with growing pauses (10 seconds doubling to 5 minutes); so is one
 needed again within 10 minutes (a container that crashes right after each start), which counts as
-failed. After 5 failures in 10 minutes karga-server gives up on it; `karga status` says so and why.
+failed. After 5 failures in 10 minutes karga-agent gives up on it; `karga status` says so and why.
 It tries again once those failures are 10 minutes old. `karga reconcile <release>` repairs now and
 forgets the failures:
 
@@ -1085,15 +1062,15 @@ For maintenance, stop the repairs of a release, and start them again afterwards:
 
 ```console
 $ karga pause demo
-Release "demo" paused: karga-server does not repair it.
+Release "demo" paused: karga-agent does not repair it.
 $ docker stop demo-web                    # stays stopped
 $ karga resume demo
-Release "demo" resumed: karga-server will repair it.
+Release "demo" resumed: karga-agent will repair it.
 ```
 
 `karga events [release] [-f]` lists every command and repair, newest last; `journalctl -u
-karga-server` shows the server's side: each operation's start and end, a failed one at warning
-level (`journalctl -u karga-server -p warning`).
+karga-agent` shows the server's side: each operation's start and end, a failed one at warning
+level (`journalctl -u karga-agent -p warning`).
 
 ## 12. Back up and move a host
 
@@ -1101,17 +1078,17 @@ A complete backup is `$KARGA_HOME` (the state, its key, the gateway settings and
 Config and Secret files) and the volumes:
 
 ```console
-$ sudo systemctl stop karga-server
+$ sudo systemctl stop karga-agent
 $ sudo tar -C /var/lib -czf ~/backup/karga-home.tar.gz karga
-$ sudo systemctl start karga-server
+$ sudo systemctl start karga-agent
 $ karga volume backup db postgres-data ~/backup/db-postgres-data.tar.gz
 ```
 
 Restore on a new host, in this order:
 
 1. Install karga and Docker.
-2. Stop karga-server, unpack the backup into `/var/lib` (owner `karga`) and start it again.
-   `karga list` and `karga history` now show your releases. karga-server does not create their
+2. Stop karga-agent, unpack the backup into `/var/lib` (owner `karga`) and start it again.
+   `karga list` and `karga history` now show your releases. karga-agent does not create their
    volumes on its own (they would be empty): until step 3, `karga status` shows the repair failing.
 3. For each release, upgrade from its package; the plan creates everything missing on this host:
 
@@ -1489,7 +1466,7 @@ A new package version (a new `version` in `Package.yaml`) is upgraded the same w
 ### Day to day
 
 - `karga status notes` (exit code 6 when something is not as declared) and `karga logs notes -f`.
-- karga-server repairs what goes missing (section 11, "Repairs").
+- karga-agent repairs what goes missing (section 11, "Repairs").
 - Back up the database volume (section 8) and `$KARGA_HOME` (section 12).
 - HTTPS: add an exposure on `https` with a certificate Secret (section 6, "TLS").
 - Remove it all: `karga uninstall notes` keeps the volume; `--delete-volumes` removes it too.
@@ -1521,4 +1498,4 @@ A new package version (a new `version` in `Package.yaml`) is upgraded the same w
 - A request takes at most 1000 `--set` (1 MiB between them, adding at most 100000 list elements),
   100 `-f` files of 4 MiB each, 10000 events and 100000 log lines per container (`--tail`).
 
-The full list, with what is planned, is in karga-server's [docs/roadmap.md](https://github.com/hasankaradmir/karga-server/blob/master/docs/roadmap.md).
+The full list, with what is planned, is in karga-agent's [docs/roadmap.md](https://github.com/hasankaradmir/karga-agent/blob/master/docs/roadmap.md).

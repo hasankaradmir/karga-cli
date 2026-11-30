@@ -9,6 +9,8 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 	"github.com/hasankaradmir/karga-sdk/resource"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 type commonFlags struct {
@@ -29,8 +31,8 @@ func addCommonFlags(cmd *cobra.Command, c *commonFlags) {
 	f := cmd.Flags()
 	f.BoolVar(&c.dryRun, "dry-run", false, "show the deployment plan without changing anything")
 	f.BoolVarP(&c.verbose, "verbose", "v", false, "show every changed field of the plan")
-	f.DurationVar(&c.timeout, "timeout", 0, "how long to wait for workloads to become ready (default: karga-server's, 5m)")
-	f.IntVar(&c.historyMax, "history-max", 0, "revisions to keep per release, 0 = unlimited (default: karga-server's, 10)")
+	f.DurationVar(&c.timeout, "timeout", 0, "how long to wait for workloads to become ready (default: karga-agent's, 5m)")
+	f.IntVar(&c.historyMax, "history-max", 0, "revisions to keep per release, 0 = unlimited (default: karga-agent's, 10)")
 	f.BoolVar(&c.force, "force", false, "continue after an interrupted operation whose process is gone")
 }
 
@@ -46,7 +48,7 @@ func (c commonFlags) options(cmd *cobra.Command) api.CommonOptions {
 // stderr: call done once the operation returns.
 func (a *app) optionsFor(cmd *cobra.Command, c commonFlags) (opts api.CommonOptions, progress func(api.Event), done func()) {
 	opts = c.options(cmd)
-	if a.structured() || c.dryRun {
+	if a.out().Structured() || c.dryRun {
 		return opts, nil, func() {}
 	}
 	p := newProgressPrinter(a.stderr)
@@ -55,8 +57,8 @@ func (a *app) optionsFor(cmd *cobra.Command, c commonFlags) (opts api.CommonOpti
 
 // printResult reports a mutating command. A failed deployment still has a result worth showing.
 func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
-	if a.structured() {
-		return a.write(res)
+	if a.out().Structured() {
+		return a.out().Write(res)
 	}
 	for _, w := range res.Warnings {
 		if _, err := fmt.Fprintf(a.stderr, "Warning: %s\n", w); err != nil {
@@ -65,9 +67,9 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 	}
 	switch {
 	case res.DryRun && verbose:
-		return printPlan(a.stdout, res.Plan, res.Release, res.From, res.Revision)
+		return output.Plan(a.stdout, res.Plan, res.Release, res.From, res.Revision)
 	case res.DryRun:
-		return printPlanSummary(a.stdout, res.Plan, res.Release, res.From, res.Revision)
+		return output.PlanSummary(a.stdout, res.Plan, res.Release, res.From, res.Revision)
 	case res.NoOp && verb == "upgraded":
 		_, err := fmt.Fprintf(a.stdout, "Release %q has no changes: it runs this package and these values (revision %d stays; --force makes a new one).\n", res.Release, res.Revision)
 		return err
@@ -93,7 +95,7 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 		return err
 	}
 	if verbose {
-		if err := printPlan(a.stdout, res.Plan, res.Release, res.From, res.Revision); err != nil {
+		if err := output.Plan(a.stdout, res.Plan, res.Release, res.From, res.Revision); err != nil {
 			return err
 		}
 	}
@@ -239,11 +241,11 @@ func newUninstallCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.structured() {
-				return a.write(res)
+			if a.out().Structured() {
+				return a.out().Write(res)
 			}
 			if req.DryRun {
-				return printPlanSummary(a.stdout, res.Plan, res.Release, 0, res.From) // no new revision: the current one
+				return output.PlanSummary(a.stdout, res.Plan, res.Release, 0, res.From) // no new revision: the current one
 			}
 			_, err = fmt.Fprintf(a.stdout, "Release %q uninstalled.\n", req.Name)
 			return err

@@ -7,6 +7,8 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 
+	"github.com/hasankaradmir/karga-cli/internal/output"
+
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
 
@@ -55,7 +57,7 @@ func (v *valueOpts) options(release string) packages.Options {
 	return packages.Options{ReleaseName: release, Values: packages.ValueSources{Files: v.files, Sets: v.sets}, Strict: v.strict}
 }
 
-// input reads the values files: karga-server cannot read the client's files.
+// input reads the values files: karga-agent cannot read the client's files.
 func (v *valueOpts) input() (api.ValuesInput, error) {
 	in := api.ValuesInput{Strict: v.strict}
 	for _, s := range v.sets {
@@ -102,7 +104,7 @@ func newTemplateCmd(a *app) *cobra.Command {
 					return err
 				}
 			}
-			if a.structured() {
+			if a.out().Structured() {
 				out := make([]map[string]any, len(docs))
 				for i, d := range docs {
 					var doc map[string]any
@@ -111,7 +113,7 @@ func newTemplateCmd(a *app) *cobra.Command {
 					}
 					out[i] = map[string]any{"source": "templates/" + d.Source, "resource": doc}
 				}
-				return a.write(out)
+				return a.out().Write(out)
 			}
 			for _, d := range docs {
 				if _, err := fmt.Fprintf(a.stdout, "---\n# Source: %s/templates/%s\n%s\n", m.Package.Name, d.Source, d.Content); err != nil {
@@ -152,8 +154,8 @@ func newLintCmd(a *app) *cobra.Command {
 				}
 				results = append(results, lintResult{Path: path, Errors: issues, Warnings: warnings})
 			}
-			if a.structured() {
-				if err := a.write(results); err != nil {
+			if a.out().Structured() {
+				if err := a.out().Write(results); err != nil {
 					return err
 				}
 			} else {
@@ -193,10 +195,10 @@ func newShowCmd(a *app) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if a.structured() {
-					return a.write(p.Metadata)
+				if a.out().Structured() {
+					return a.out().Write(p.Metadata)
 				}
-				out, err := toYAML(p.Metadata)
+				out, err := output.ToYAML(p.Metadata)
 				if err != nil {
 					return err
 				}
@@ -213,8 +215,8 @@ func newShowCmd(a *app) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if a.structured() {
-					return a.write(p.Values)
+				if a.out().Structured() {
+					return a.out().Write(p.Values)
 				}
 				_, err = a.stdout.Write(p.RawValues)
 				return err
@@ -229,8 +231,8 @@ func newShowCmd(a *app) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if a.structured() {
-					return a.write(map[string]string{"readme": string(p.Readme)})
+				if a.out().Structured() {
+					return a.out().Write(map[string]string{"readme": string(p.Readme)})
 				}
 				_, err = a.stdout.Write(p.Readme)
 				return err
@@ -249,7 +251,7 @@ func newCreateCmd(a *app) *cobra.Command {
 			if err := createPackage(args[0]); err != nil {
 				return err
 			}
-			return a.report(map[string]string{"package": args[0]}, "Created package %s. Try: karga lint %s && karga install <release> %s\n", args[0], args[0], args[0])
+			return a.out().Report(map[string]string{"package": args[0]}, "Created package %s. Try: karga lint %s && karga install <release> %s\n", args[0], args[0], args[0])
 		},
 	}
 }

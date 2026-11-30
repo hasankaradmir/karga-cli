@@ -3,21 +3,14 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hasankaradmir/karga-sdk/api"
 
-	"golang.org/x/term"
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
-
-// isTerminal reports whether w is an interactive terminal.
-func isTerminal(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
-}
 
 // progressPrinter shows deployment events on stderr: one line each, with the time since start. On
 // a terminal the repeated "still waiting" line is rewritten in place.
@@ -30,7 +23,7 @@ type progressPrinter struct {
 }
 
 func newProgressPrinter(w io.Writer) *progressPrinter {
-	return &progressPrinter{w: w, tty: isTerminal(w), start: time.Now()}
+	return &progressPrinter{w: w, tty: output.IsTerminal(w), start: time.Now()}
 }
 
 func (p *progressPrinter) event(ev api.Event) {
@@ -40,7 +33,7 @@ func (p *progressPrinter) event(ev api.Event) {
 	if ev.Phase == api.PhaseDone {
 		line = fmt.Sprintf("[%4s] %s %s: %s done", time.Since(p.start).Round(time.Second), strings.ToLower(string(ev.Kind)), ev.Name, ev.Detail)
 	}
-	line = Printable(line)
+	line = output.Printable(line)
 	if !p.tty {
 		_, _ = fmt.Fprintln(p.w, line)
 		return

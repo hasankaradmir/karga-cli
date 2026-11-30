@@ -47,7 +47,7 @@ func newVolumeBackupCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.report(volumeReport(backup.Release, backup.Volume, args[2], res),
+			return a.out().Report(volumeReport(backup.Release, backup.Volume, args[2], res),
 				"volume %s of %s written to %s%s\n", backup.Volume, backup.Release, args[2], downFor(res))
 		},
 	}
@@ -87,7 +87,7 @@ func newVolumeRestoreCmd(a *app) *cobra.Command {
 			} else if restore.NoRestorePoint {
 				msg += "It has no restore point now: its previous files cannot be brought back.\n"
 			}
-			return a.report(volumeReport(restore.Release, restore.Volume, args[2], res), "%s", msg)
+			return a.out().Report(volumeReport(restore.Release, restore.Volume, args[2], res), "%s", msg)
 		},
 	}
 	r.Flags().BoolVar(&restore.Force, "from-other-volume", false, "restore a backup taken from another volume or release")
@@ -115,7 +115,7 @@ func newVolumeUndoRestoreCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.report(volumeReport(undo.Release, undo.Volume, "", res),
+			return a.out().Report(volumeReport(undo.Release, undo.Volume, "", res),
 				"volume %s of %s is back as it was before its last restore%s\n", undo.Volume, undo.Release, downFor(res))
 		},
 	}
@@ -124,7 +124,7 @@ func newVolumeUndoRestoreCmd(a *app) *cobra.Command {
 
 // volumeProgress shows a volume operation's progress on stderr, except for JSON or YAML output.
 func (a *app) volumeProgress() (func(api.Event), func()) {
-	if a.structured() {
+	if a.out().Structured() {
 		return nil, func() {}
 	}
 	p := newProgressPrinter(a.stderr)

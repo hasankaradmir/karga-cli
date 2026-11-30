@@ -9,15 +9,24 @@ linters:
       default-signifies-exhaustive: true # a default is a decision, not a gap
     depguard:
       rules:
-        # The CLI talks to karga-server only through karga-sdk's API.
+        # The CLI talks to karga-agent only through karga-sdk's API.
         cli:
           files:
             - "$all"
           deny:
-            - pkg: github.com/hasankaradmir/karga-server
-              desc: the CLI must not depend on karga-server
+            - pkg: github.com/hasankaradmir/karga-agent
+              desc: the CLI must not depend on karga-agent
             - pkg: github.com/docker
               desc: the CLI never talks to Docker
+        # How answers are shown knows no command: the commands use it, not the other way.
+        output:
+          files:
+            - "**/internal/output/**"
+          deny:
+            - pkg: github.com/spf13/cobra
+              desc: output knows no command
+            - pkg: github.com/hasankaradmir/karga-cli/internal/cli
+              desc: the commands build on output
 
 formatters:
   enable:

@@ -14,7 +14,7 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 
-	"github.com/hasankaradmir/karga-cli/internal/version"
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 // Output formats: text for people (the default; "table" is an older name for it), json and yaml for
@@ -38,16 +38,16 @@ type app struct {
 	color     string // auto, always or never
 	// yes answers confirmations (needed when stdin is not a terminal).
 	yes bool
-	// requestTimeout bounds commands that only ask karga-server something (see untimed).
+	// requestTimeout bounds commands that only ask karga-agent something (see untimed).
 	requestTimeout time.Duration
 	cancel         context.CancelFunc
 
 	log *slog.Logger
 }
 
-// backend is karga-server's client, on --socket (tests serve a fake there).
-func (a *app) backend() api.Remote {
-	return api.NewClient(a.socket, api.WithUserAgent("karga/"+version.Current().Version))
+// backend is karga-agent's client, on --socket (tests serve a fake there).
+func (a *app) backend() api.Backend {
+	return api.NewClient(a.socket, api.WithUserAgent("karga"))
 }
 
 // NewRootCmd builds the karga command tree.
@@ -71,7 +71,7 @@ func NewRootCmd(stdout, stderr io.Writer) *cobra.Command {
 
 	addGlobalFlags(a, root)
 
-	root.AddCommand(newVersionCmd(a), newCreateCmd(a), newTemplateCmd(a), newLintCmd(a), newShowCmd(a),
+	root.AddCommand(newCreateCmd(a), newTemplateCmd(a), newLintCmd(a), newShowCmd(a),
 		newInstallCmd(a), newUpgradeCmd(a), newRollbackCmd(a), newUninstallCmd(a),
 		newHistoryCmd(a), newListCmd(a), newStatusCmd(a), newGetCmd(a), newGatewayCmd(a), newLogsCmd(a), newVolumeCmd(a), newExecCmd(a), newDiffCmd(a))
 	root.AddCommand(newReconcileCmds(a)...)
@@ -118,7 +118,7 @@ func (a *app) setup(cmd *cobra.Command) error {
 		return usageError{fmt.Errorf("invalid --log-format %q: must be text or json", a.logFormat)}
 	}
 	a.socket = api.NewClient(a.socket, api.FromEnv()).Socket() // the flag, else KARGA_SOCKET, else the default
-	a.log.Debug("karga-server", "socket", a.socket)
+	a.log.Debug("karga-agent", "socket", a.socket)
 	if a.requestTimeout > 0 && !untimed(cmd) {
 		ctx, cancel := context.WithTimeout(cmd.Context(), a.requestTimeout)
 		cmd.SetContext(ctx)
@@ -130,9 +130,9 @@ func (a *app) setup(cmd *cobra.Command) error {
 // addGlobalFlags adds the flags every command takes.
 func addGlobalFlags(a *app, root *cobra.Command) {
 	root.PersistentFlags().StringVarP(&a.output, "output", "o", outputText, "output format: text|json|yaml")
-	root.PersistentFlags().StringVar(&a.socket, "socket", "", "karga-server's socket (default $KARGA_SOCKET or "+api.DefaultSocket+")")
+	root.PersistentFlags().StringVar(&a.socket, "socket", "", "karga-agent's socket (default $KARGA_SOCKET or "+api.DefaultSocket+")")
 	root.PersistentFlags().DurationVar(&a.requestTimeout, "request-timeout", 30*time.Second,
-		"give up waiting for karga-server after this long (0: never); deployments, logs, exec, backups and --watch/--follow are not bounded")
+		"give up waiting for karga-agent after this long (0: never); deployments, logs, exec, backups and --watch/--follow are not bounded")
 	root.PersistentFlags().BoolVarP(&a.yes, "yes", "y", false, "do not ask before commands that delete data or expose services (needed in scripts)")
 	root.PersistentFlags().BoolVar(&a.debug, "debug", false, "enable debug logging")
 	root.PersistentFlags().StringVar(&a.logFormat, "log-format", "text", "log format on stderr: text|json")
@@ -140,7 +140,7 @@ func addGlobalFlags(a *app, root *cobra.Command) {
 }
 
 // timedMutations change something and are bounded by --request-timeout, so a timeout can come after
-// karga-server applied the change; each says how to see whether it did.
+// karga-agent applied the change; each says how to see whether it did.
 var timedMutations = map[string]string{
 	"karga pause": "karga status <release>", "karga resume": "karga status <release>",
 }
@@ -156,7 +156,7 @@ func markTimedMutations(root *cobra.Command) {
 		c.RunE = func(cmd *cobra.Command, args []string) error {
 			err := run(cmd, args)
 			if errors.Is(err, context.DeadlineExceeded) {
-				return mayHaveApplied{fmt.Errorf("%w: the request timed out and karga-server may have applied it; check with '%s'", api.ErrDetached, check)}
+				return mayHaveApplied{fmt.Errorf("%w: the request timed out and karga-agent may have applied it; check with '%s'", api.ErrDetached, check)}
 			}
 			return err
 		}
@@ -183,4 +183,9 @@ func untimed(cmd *cobra.Command) bool {
 		}
 	}
 	return false
+}
+
+// out prints as --output and --color say.
+func (a *app) out() output.Printer {
+	return output.Printer{W: a.stdout, Format: output.Format(a.output), Color: a.color}
 }

@@ -15,10 +15,12 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 	"github.com/hasankaradmir/karga-sdk/resource"
+
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 // oomKilled marks, in the health column, a container whose last run hit its memory limit.
-const oomKilled = "oom-killed"
+const oomKilled = output.OOMKilled
 
 func newStatusCmd(a *app) *cobra.Command {
 	var watch bool
@@ -43,7 +45,7 @@ func newStatusCmd(a *app) *cobra.Command {
 				}
 				return err
 			}
-			tty := isTerminal(a.stdout)
+			tty := output.IsTerminal(a.stdout)
 			var last *api.StatusReport // what the watch ends on decides its exit code, as for status
 			end := func() error {
 				if last != nil && !last.Healthy() {
@@ -52,12 +54,12 @@ func newStatusCmd(a *app) *cobra.Command {
 				return nil
 			}
 			err := poll(cmd.Context(), interval, func(n int) (bool, error) {
-				if a.structured() { // one document per refresh
+				if a.out().Structured() { // one document per refresh
 					rep, err := s.Status(cmd.Context(), api.ReleaseRequest{Name: args[0]})
 					if err != nil {
 						return false, err
 					}
-					if err := a.writeStreamed(rep); err != nil {
+					if err := a.out().WriteStreamed(rep); err != nil {
 						return false, err
 					}
 					last = rep
@@ -93,18 +95,18 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 	if err != nil {
 		return nil, err
 	}
-	if a.structured() {
-		return rep, a.write(rep)
+	if a.out().Structured() {
+		return rep, a.out().Write(rep)
 	}
 	r := rep.Release
 	_, _ = fmt.Fprintf(a.stdout, "Release:  %s\nStatus:   %s\nRevision: %d\nPackage:  %s %s\nUpdated:  %s\n",
-		r.Name, a.paint(string(r.Status)), r.CurrentRevision, r.PackageName, r.PackageVersion, when(r.UpdatedAt))
+		r.Name, a.out().Paint(string(r.Status)), r.CurrentRevision, r.PackageName, r.PackageVersion, when(r.UpdatedAt))
 	if rc := rep.Reconcile; rc != nil {
 		line := "never needed"
 		if !rc.Last.IsZero() {
 			line = when(rc.Last) + ", " + string(rc.Status)
 			if rc.Error != "" {
-				line += ": " + Printable(rc.Error)
+				line += ": " + output.Printable(rc.Error)
 			}
 		}
 		if r.Paused {
@@ -128,7 +130,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		}
 		rows = append(rows, []string{string(x.Kind), x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health})
 	}
-	if err := a.table("KIND\tNAME\tRUNTIME NAME\tREVISION\tDESIRED\tACTUAL\tRESTARTS\tHEALTH/BACKEND", rows); err != nil {
+	if err := a.out().Table("KIND\tNAME\tRUNTIME NAME\tREVISION\tDESIRED\tACTUAL\tRESTARTS\tHEALTH/BACKEND", rows); err != nil {
 		return nil, err
 	}
 	if len(rep.Orphans) > 0 {
@@ -138,7 +140,7 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		_, _ = fmt.Fprintf(a.stdout, "\nWARNING: operation still marked running: %s\n", rep.Interrupted)
 	}
 	if rc := rep.Reconcile; rc != nil && len(rc.GaveUp) > 0 {
-		_, _ = fmt.Fprintf(a.stdout, "\nkarga-server gave up repairing (karga reconcile %s retries):\n", r.Name)
+		_, _ = fmt.Fprintf(a.stdout, "\nkarga-agent gave up repairing (karga reconcile %s retries):\n", r.Name)
 		for _, what := range slices.Sorted(maps.Keys(rc.GaveUp)) {
 			_, _ = fmt.Fprintf(a.stdout, "  %s: %s\n", what, rc.GaveUp[what])
 		}
@@ -147,8 +149,8 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 }
 
 func newReconcileCmds(a *app) []*cobra.Command {
-	return []*cobra.Command{newReconcileCmd(a), newPauseCmd(a, "pause", "Stop karga-server from repairing a release (for maintenance)", true),
-		newPauseCmd(a, "resume", "Let karga-server repair a release again", false), newEventsCmd(a)}
+	return []*cobra.Command{newReconcileCmd(a), newPauseCmd(a, "pause", "Stop karga-agent from repairing a release (for maintenance)", true),
+		newPauseCmd(a, "resume", "Let karga-agent repair a release again", false), newEventsCmd(a)}
 }
 
 func newReconcileCmd(a *app) *cobra.Command {
@@ -156,7 +158,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 	reconcile := &cobra.Command{
 		Use:   "reconcile <release>",
 		Short: "Repair a release now: bring what runs back to its current revision",
-		Long: "karga-server does this on its own after container events and every 30 seconds. This runs it now\n" +
+		Long: "karga-agent does this on its own after container events and every 30 seconds. This runs it now\n" +
 			"and forgets earlier failed repairs. It never changes the revision or the values. A Volume missing\n" +
 			"in Docker is not created: its files are gone. --empty-volumes creates it, empty; 'karga volume\n" +
 			"restore' then puts a backup back.",
@@ -169,8 +171,8 @@ func newReconcileCmd(a *app) *cobra.Command {
 			}
 			// A repair that failed fails the command (exit 1), after it said what failed.
 			failed := slices.ContainsFunc(res.Actions, func(st api.Step) bool { return st.Error != "" })
-			if a.structured() {
-				if err := a.write(res); err != nil || !failed {
+			if a.out().Structured() {
+				if err := a.out().Write(res); err != nil || !failed {
 					return err
 				}
 				return &ExitCodeError{Code: ExitFailure}
@@ -185,7 +187,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 				for _, st := range res.Actions {
 					line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
 					if st.Error != "" {
-						line += " (" + Printable(st.Error) + ")"
+						line += " (" + output.Printable(st.Error) + ")"
 					}
 					_, _ = fmt.Fprintln(a.stdout, line)
 				}
@@ -215,8 +217,8 @@ func newPauseCmd(a *app, use, short string, paused bool) *cobra.Command {
 			if err := set(cmd.Context(), api.ReleaseRequest{Name: args[0]}); err != nil {
 				return err
 			}
-			return a.report(map[string]any{"release": args[0], "paused": paused},
-				"Release %q %sd: karga-server %s repair it.\n", args[0], use, map[bool]string{true: "does not", false: "will"}[paused])
+			return a.out().Report(map[string]any{"release": args[0], "paused": paused},
+				"Release %q %sd: karga-agent %s repair it.\n", args[0], use, map[bool]string{true: "does not", false: "will"}[paused])
 		},
 	}
 }
@@ -226,7 +228,7 @@ func newEventsCmd(a *app) *cobra.Command {
 	var follow bool
 	events := &cobra.Command{
 		Use:   "events [release]",
-		Short: "Show what was done to releases, oldest first: commands and karga-server's repairs",
+		Short: "Show what was done to releases, oldest first: commands and karga-agent's repairs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := ""
@@ -240,16 +242,16 @@ func newEventsCmd(a *app) *cobra.Command {
 			}
 			slices.Reverse(ops) // oldest first, so a followed stream continues below
 			switch {
-			case a.structured() && !follow:
-				return a.write(ops)
-			case a.structured():
+			case a.out().Structured() && !follow:
+				return a.out().Write(ops)
+			case a.out().Structured():
 				for _, op := range ops {
-					if err := a.writeStreamed(op); err != nil {
+					if err := a.out().WriteStreamed(op); err != nil {
 						return err
 					}
 				}
 			default:
-				if err := a.table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops)); err != nil {
+				if err := a.out().Table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops)); err != nil {
 					return err
 				}
 			}
@@ -266,7 +268,7 @@ func newEventsCmd(a *app) *cobra.Command {
 
 // eventRows renders operations for karga events; running ones show as such.
 
-// followEvents prints what karga-server's event stream sends after the operations shown (ops):
+// followEvents prints what karga-agent's event stream sends after the operations shown (ops):
 // each one that begins, and once more each one shown running when it has ended.
 func (a *app) followEvents(ctx context.Context, s api.Backend, name string, ops []api.Operation) error {
 	shown := map[int64]api.OperationStatus{}
@@ -285,8 +287,8 @@ func (a *app) followEvents(ctx context.Context, s api.Backend, name string, ops 
 			return nil
 		}
 		shown[op.ID] = op.Status
-		if a.structured() {
-			return a.writeStreamed(op)
+		if a.out().Structured() {
+			return a.out().WriteStreamed(op)
 		}
 		for _, row := range eventRows([]api.Operation{op}) {
 			_, _ = fmt.Fprintln(a.stdout, strings.Join(row, "  "))
@@ -328,7 +330,7 @@ func eventRows(ops []api.Operation) [][]string {
 		what = truncate(what, 100)
 		user := op.Actor
 		if user == "" {
-			user = "-" // recorded before karga-server knew its clients
+			user = "-" // recorded before karga-agent knew its clients
 		}
 		rows = append(rows, []string{when(op.StartedAt), op.Release, string(op.Type), strconv.Itoa(op.Revision), user, string(op.Status), what})
 	}

@@ -1,4 +1,4 @@
-package cli
+package output
 
 import (
 	"fmt"
@@ -8,8 +8,8 @@ import (
 	"github.com/hasankaradmir/karga-sdk/api"
 )
 
-// planCounts returns how many changes create, update and delete resources, and how many are unchanged.
-func planCounts(p api.Plan) (create, update, del, unchanged int) {
+// PlanCounts returns how many changes create, update and delete resources, and how many are unchanged.
+func PlanCounts(p api.Plan) (create, update, del, unchanged int) {
 	for _, c := range p.Changes {
 		switch c.Action {
 		case api.ActionCreate:
@@ -25,7 +25,8 @@ func planCounts(p api.Plan) (create, update, del, unchanged int) {
 	return
 }
 
-var actionSymbol = map[api.Action]string{api.ActionCreate: "+", api.ActionUpdate: "~", api.ActionDelete: "-"}
+// ActionSymbol marks a change: + create, ~ update, - delete.
+var ActionSymbol = map[api.Action]string{api.ActionCreate: "+", api.ActionUpdate: "~", api.ActionDelete: "-"}
 
 // planHeader names the release and the revision a plan moves it to (from 0: a first one).
 func planHeader(b *strings.Builder, releaseName string, from, to int) {
@@ -37,14 +38,14 @@ func planHeader(b *strings.Builder, releaseName string, from, to int) {
 	}
 }
 
-// printPlanSummary writes one line per change (+ create, ~ update, - delete; unchanged resources are left
-// out) and the counts. printPlan shows the changed fields too.
-func printPlanSummary(w io.Writer, p api.Plan, releaseName string, from, to int) error {
+// PlanSummary writes one line per change (+ create, ~ update, - delete; unchanged resources are left
+// out) and the counts. Plan shows the changed fields too.
+func PlanSummary(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 	var b strings.Builder
 	planHeader(&b, releaseName, from, to)
 	b.WriteString("\n")
 	for _, c := range p.Changes {
-		sym, ok := actionSymbol[c.Action]
+		sym, ok := ActionSymbol[c.Action]
 		if !ok {
 			continue
 		}
@@ -57,7 +58,7 @@ func printPlanSummary(w io.Writer, p api.Plan, releaseName string, from, to int)
 		}
 		b.WriteString("\n")
 	}
-	create, update, del, unchanged := planCounts(p)
+	create, update, del, unchanged := PlanCounts(p)
 	if !p.HasChanges() {
 		b.WriteString("  No changes.\n")
 	}
@@ -70,8 +71,8 @@ func printPlanSummary(w io.Writer, p api.Plan, releaseName string, from, to int)
 	return err
 }
 
-// printPlan writes the plan with every changed field.
-func printPlan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
+// Plan writes the plan with every changed field.
+func Plan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 	var b strings.Builder
 	planHeader(&b, releaseName, from, to)
 	b.WriteString("\nChanges:\n")
@@ -84,7 +85,7 @@ func printPlan(w io.Writer, p api.Plan, releaseName string, from, to int) error 
 		switch c.Action {
 		case api.ActionUpdate:
 			for _, f := range c.Fields {
-				writeField(&b, "    ", f)
+				WriteField(&b, "    ", f)
 			}
 		default:
 			if n := c.Notice; n != "" {
@@ -101,9 +102,9 @@ func printPlan(w io.Writer, p api.Plan, releaseName string, from, to int) error 
 	return err
 }
 
-// writeField writes one changed field: "path: (added) -> new", "path: old -> new",
+// WriteField writes one changed field: "path: (added) -> new", "path: old -> new",
 // "path: old -> (removed)", or "path: (changed)" for a Secret value, which is never shown.
-func writeField(b *strings.Builder, indent string, f api.FieldChange) {
+func WriteField(b *strings.Builder, indent string, f api.FieldChange) {
 	switch {
 	case f.Old == "" && f.New == "":
 		fmt.Fprintf(b, "%s%s\n", indent, f.Path)
