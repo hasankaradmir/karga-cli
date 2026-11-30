@@ -24,7 +24,7 @@ func newLogsCmd(a *app) *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if a.structured() {
+			if a.out().Structured() {
 				return usageError{errors.New("logs are the containers' own lines: -o json and -o yaml do not apply")}
 			}
 			if len(args) > 0 {

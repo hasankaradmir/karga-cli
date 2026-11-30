@@ -14,6 +14,7 @@ import (
 
 	"github.com/hasankaradmir/karga-sdk/api"
 
+	"github.com/hasankaradmir/karga-cli/internal/output"
 	"github.com/hasankaradmir/karga-cli/internal/version"
 )
 
@@ -183,4 +184,9 @@ func untimed(cmd *cobra.Command) bool {
 		}
 	}
 	return false
+}
+
+// out prints as --output and --color say.
+func (a *app) out() output.Printer {
+	return output.Printer{W: a.stdout, Format: output.Format(a.output), Color: a.color}
 }

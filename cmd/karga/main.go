@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/hasankaradmir/karga-cli/internal/cli"
+	"github.com/hasankaradmir/karga-cli/internal/output"
 )
 
 func main() {
@@ -21,7 +22,7 @@ func main() {
 	stop()
 	var exit *cli.ExitCodeError
 	if err != nil && !errors.As(err, &exit) { // with its own exit code, a command printed what it had to say
-		fmt.Fprintln(os.Stderr, "Error:", cli.Printable(err.Error()))
+		fmt.Fprintln(os.Stderr, "Error:", output.Printable(err.Error()))
 		if hint := cli.Hint(err); hint != "" {
 			fmt.Fprintln(os.Stderr, "Hint:", hint)
 		}
