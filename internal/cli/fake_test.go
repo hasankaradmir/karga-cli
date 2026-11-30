@@ -87,14 +87,14 @@ func (f *fake) deploy(progress func(api.Event)) (*api.Result, error) {
 func (f *fake) Install(_ context.Context, req api.InstallRequest, progress func(api.Event)) (*api.Result, error) {
 	f.call("install")
 	f.install = &req
-	f.pkg, _ = packages.Load(req.Package)
+	f.pkg, _ = packages.LoadArchive(bytes.NewReader(req.Archive))
 	return f.deploy(progress)
 }
 
 func (f *fake) Upgrade(_ context.Context, req api.UpgradeRequest, progress func(api.Event)) (*api.Result, error) {
 	f.call("upgrade")
 	f.upgrade = &req
-	f.pkg, _ = packages.Load(req.Package)
+	f.pkg, _ = packages.LoadArchive(bytes.NewReader(req.Archive))
 	return f.deploy(progress)
 }
 
