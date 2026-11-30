@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hasankaradmir/karga-sdk/api"
+	"github.com/hasankaradmir/karga-sdk/resource"
 )
 
 type commonFlags struct {
@@ -138,7 +139,7 @@ func addStrategyFlag(cmd *cobra.Command, strategy *string) {
 
 // validStrategy checks --strategy before the package is packed and sent.
 func validStrategy(s string) error {
-	if err := api.ValidateStrategy(s); err != nil {
+	if err := resource.ValidateStrategy(s); err != nil {
 		return usageError{fmt.Errorf("invalid --%w", err)}
 	}
 	return nil
