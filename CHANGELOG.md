@@ -19,4 +19,6 @@ The karga CLI before its first release: the client of karga-agent.
   (USAGE.md); shell completion.
 - **Install:** `make dist` and `scripts/install.sh`, checked against `checksums.txt`. Build karga
   and karga-agent with the same karga-sdk: the API has no version.
-- **Code layout:** commands in `internal/cli`, presentation in `internal/output`.
+- **Code layout:** commands in `internal/cli`, presentation in `internal/output`. A command's RunE only
+  checks its flags and calls a method; `golangci-lint` keeps functions within cognitive complexity
+  20, nesting 6 and 70 lines or 45 statements.
