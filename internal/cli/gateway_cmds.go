@@ -84,36 +84,42 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 // printGatewayPlan shows what applying a gateway document changes; problems make the command fail
 // (exit 2).
 func (a *app) printGatewayPlan(plan api.GatewayPlan) error {
-	if a.out().Structured() {
-		if err := a.out().Write(plan); err != nil {
-			return err
-		}
-	} else {
-		for _, c := range plan.Changes {
-			sign := map[string]string{"add": "+", "remove": "-"}[c.Action]
-			if sign == "" {
-				sign = "~"
-			}
-			line := sign + " " + c.Kind
-			if c.Name != "" {
-				line += " " + c.Name
-			}
-			if len(c.Fields) > 0 {
-				line += ": " + strings.Join(c.Fields, ", ")
-			}
-			_, _ = fmt.Fprintln(a.stdout, line)
-		}
-		for _, p := range plan.Problems {
-			_, _ = fmt.Fprintln(a.stderr, "problem: "+p)
-		}
-		if len(plan.Changes) == 0 && len(plan.Problems) == 0 {
-			_, _ = fmt.Fprintln(a.stdout, "no changes")
-		}
+	if err := a.out().Show(plan, func() error { a.printGatewayPlanText(plan); return nil }); err != nil {
+		return err
 	}
 	if len(plan.Problems) > 0 {
 		return usageError{fmt.Errorf("the gateway document has %d problem(s); nothing was applied", len(plan.Problems))}
 	}
 	return nil
+}
+
+// printGatewayPlanText shows plan for people: a line per change, then its problems.
+func (a *app) printGatewayPlanText(plan api.GatewayPlan) {
+	for _, c := range plan.Changes {
+		_, _ = fmt.Fprintln(a.stdout, changeLine(c))
+	}
+	for _, p := range plan.Problems {
+		_, _ = fmt.Fprintln(a.stderr, "problem: "+p)
+	}
+	if len(plan.Changes) == 0 && len(plan.Problems) == 0 {
+		_, _ = fmt.Fprintln(a.stdout, "no changes")
+	}
+}
+
+// changeLine is one change of a gateway plan: +, - or ~, what changes, and which fields.
+func changeLine(c api.GatewayChange) string {
+	sign := map[string]string{"add": "+", "remove": "-"}[c.Action]
+	if sign == "" {
+		sign = "~"
+	}
+	line := sign + " " + c.Kind
+	if c.Name != "" {
+		line += " " + c.Name
+	}
+	if len(c.Fields) > 0 {
+		line += ": " + strings.Join(c.Fields, ", ")
+	}
+	return line
 }
 
 // optionsText lists the options that are set, or "-".

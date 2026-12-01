@@ -210,61 +210,66 @@ func newGatewayEditCmd(a *app) *cobra.Command {
 		Use:   "edit",
 		Short: "Edit the gateway settings in force in your editor, then apply them as a new revision",
 		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			s := a.backend()
-			doc, err := s.GetGateway(cmd.Context(), api.GatewayGetRequest{})
-			if err != nil {
-				return err
+		RunE:  func(cmd *cobra.Command, _ []string) error { return a.editGateway(cmd) },
+	}
+}
+
+// editGateway edits the gateway document in a temporary file, which it removes unless the user's
+// changes are left in it.
+func (a *app) editGateway(cmd *cobra.Command) error {
+	doc, err := a.backend().GetGateway(cmd.Context(), api.GatewayGetRequest{})
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp("", "karga-gateway-*.yaml")
+	if err != nil {
+		return err
+	}
+	path := f.Name()
+	_ = f.Close()
+	keep, err := a.editLoop(cmd, path, doc.Content)
+	if !keep {
+		_ = os.Remove(path)
+	}
+	return err
+}
+
+// editLoop opens the document orig in the editor until it is applied, given up or fails; a
+// document with problems opens again with them on top. keep says the user's changes stay in path.
+func (a *app) editLoop(cmd *cobra.Command, path string, orig []byte) (keep bool, err error) {
+	s := a.backend()
+	content := orig
+	for {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			return false, err
+		}
+		if err := runEditor(cmd, path); err != nil {
+			return false, err
+		}
+		edited, err := os.ReadFile(path)
+		if err != nil {
+			return false, err
+		}
+		if string(edited) == string(content) {
+			if string(content) == string(orig) {
+				_, _ = fmt.Fprintln(a.stdout, "edit cancelled, no changes")
+				return false, nil
 			}
-			f, err := os.CreateTemp("", "karga-gateway-*.yaml")
-			if err != nil {
-				return err
-			}
-			path := f.Name()
-			_ = f.Close()
-			keep := false
-			defer func() {
-				if !keep {
-					_ = os.Remove(path)
-				}
-			}()
-			content := doc.Content
-			for {
-				if err := os.WriteFile(path, content, 0o600); err != nil {
-					return err
-				}
-				if err := runEditor(cmd, path); err != nil {
-					return err
-				}
-				edited, err := os.ReadFile(path)
-				if err != nil {
-					return err
-				}
-				if string(edited) == string(content) {
-					if string(content) == string(doc.Content) {
-						_, _ = fmt.Fprintln(a.stdout, "edit cancelled, no changes")
-						return nil
-					}
-					keep = true
-					return fmt.Errorf("edit cancelled; your changes are in %s (karga gateway apply -f %s)", path, path)
-				}
-				clean := withoutProblems(edited)
-				plan, err := s.DiffGateway(cmd.Context(), api.GatewayDocument{Content: clean})
-				if err != nil {
-					keep = true
-					return fmt.Errorf("%w; your changes are in %s", err, path)
-				}
-				if len(plan.Problems) > 0 {
-					content = withProblems(clean, plan.Problems)
-					continue
-				}
-				if err := a.applyDocument(cmd, clean, "edit", &plan); err != nil {
-					keep = true
-					return fmt.Errorf("%w; your changes are in %s", err, path)
-				}
-				return nil
-			}
-		},
+			return true, fmt.Errorf("edit cancelled; your changes are in %s (karga gateway apply -f %s)", path, path)
+		}
+		clean := withoutProblems(edited)
+		plan, err := s.DiffGateway(cmd.Context(), api.GatewayDocument{Content: clean})
+		if err != nil {
+			return true, fmt.Errorf("%w; your changes are in %s", err, path)
+		}
+		if len(plan.Problems) > 0 {
+			content = withProblems(clean, plan.Problems)
+			continue
+		}
+		if err := a.applyDocument(cmd, clean, "edit", &plan); err != nil {
+			return true, fmt.Errorf("%w; your changes are in %s", err, path)
+		}
+		return false, nil
 	}
 }
 

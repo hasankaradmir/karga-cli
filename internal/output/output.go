@@ -234,6 +234,14 @@ func ShowTable[T any](p Printer, v any, items []T, header string, row func(int, 
 	return p.Table(header, rows)
 }
 
+// Show prints v for programs and, for people, what text writes.
+func (p Printer) Show(v any, text func() error) error {
+	if p.Structured() {
+		return p.Write(v)
+	}
+	return text()
+}
+
 // Report ends a command that changed something: v for programs, the formatted line for people.
 func (p Printer) Report(v any, format string, args ...any) error {
 	if p.Structured() {
