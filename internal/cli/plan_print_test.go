@@ -31,9 +31,6 @@ Revision: 2 -> 3
 
 Changes:
 
-  NETWORK net
-    unchanged
-
   VOLUME cache
     delete (its data is deleted)
 
@@ -42,6 +39,8 @@ Changes:
     spec.values.password: (changed)
     spec.env.OLD: "x" -> (removed)
     spec.env.NEW: (added) -> "2222"
+
+  Unchanged: NETWORK net
 `
 	if b.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", b.String(), want)
