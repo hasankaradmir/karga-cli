@@ -76,7 +76,12 @@ func Plan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 	var b strings.Builder
 	planHeader(&b, releaseName, from, to)
 	b.WriteString("\nChanges:\n")
+	var same []string
 	for _, c := range p.Changes {
+		if c.Action == api.ActionUnchanged { // one line for them all: a plan lists what changes
+			same = append(same, strings.ToUpper(string(c.Kind))+" "+c.Name)
+			continue
+		}
 		if c.Strategy != "" {
 			fmt.Fprintf(&b, "\n  %s %s (%s)\n", strings.ToUpper(string(c.Kind)), c.Name, c.Label())
 		} else {
@@ -94,6 +99,9 @@ func Plan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 				fmt.Fprintf(&b, "    %s\n", c.Action)
 			}
 		}
+	}
+	if len(same) > 0 {
+		fmt.Fprintf(&b, "\n  Unchanged: %s\n", strings.Join(same, ", "))
 	}
 	if !p.HasChanges() {
 		b.WriteString("\nNo changes.\n")

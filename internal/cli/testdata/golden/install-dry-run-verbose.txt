@@ -11,5 +11,4 @@ Changes:
   VOLUME cache
     delete (its data is deleted)
 
-  NETWORK net
-    unchanged
+  Unchanged: NETWORK net
