@@ -10,7 +10,7 @@ The karga CLI before its first release: the client of karga-agent.
 
 - **Packages without karga-agent:** `create`, `lint`, `template` and `show`.
 - **Releases:** `install`, `upgrade`, `rollback`, `uninstall`, with plans (`--dry-run`,
-  `--verbose`), confirmations and progress; `history`, `list`, `status` (`--watch`), `diff`,
+  `--verbose`, which lists unchanged resources on one line), confirmations and progress; `history`, `list`, `status` (`--watch`), `diff`,
   `get`, `events`, `logs`, `exec`, `reconcile`, `pause` and `resume`.
 - **The host gateway:** `gateway status`, `get`, `diff`, `apply`, `edit`, `history`, `rollback`
   and `listener list`.
