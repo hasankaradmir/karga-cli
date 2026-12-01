@@ -655,6 +655,28 @@ $ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -H "Host: blog.local"
 Mark the certificate values `writeOnly` in the schema. To renew a certificate, upgrade with the new
 one; the gateway serves it after the upgrade. There is no automatic certificate (ACME) yet.
 
+### What your application receives
+
+A request through the gateway reaches the workload from its release proxy, on the release's own
+network:
+
+- `x-forwarded-for` is the client's address: the gateway replaces what the client sent.
+- `x-forwarded-proto` is the scheme the client used (`http` or `https`), and `Host` is the one it
+  asked for.
+- `x-envoy-external-address` is the client's address too.
+- The source address is the release proxy's. It is in the range karga-agent gives release networks
+  (`--release-subnets`, default `10.214.0.0/16`), which a template reads as `.Host.ReleaseSubnets`.
+  An application that trusts `x-forwarded-for` only from known proxies (Nextcloud's
+  `trusted_proxies`, Rails' `trusted_proxies`, Grafana and GitLab settings) is given that range:
+
+  ```yaml
+  environment:
+    TRUSTED_PROXIES: {{ .Host.ReleaseSubnets | quote }}
+  ```
+
+  A network made before karga-agent had this range keeps the address Docker gave it until it is
+  made again (`karga uninstall` and `karga install`).
+
 ### Gateway access log
 
 ```console
@@ -1139,7 +1161,8 @@ In `templates/`, files whose name starts with `_` only hold named templates, and
 starts with `.` are ignored (macOS `._*` and `.DS_Store`, editor files).
 
 Templates use Go templates with Sprig. The context is `.Values`, `.Release.Name`,
-`.Release.Revision`, `.Package.Name`, `.Package.Version` and `.Files`; `include`, `tpl`,
+`.Release.Revision`, `.Package.Name`, `.Package.Version`, `.Files` and `.Host.ReleaseSubnets`
+(karga-agent's range of release networks; `10.214.0.0/16` in `karga template`); `include`, `tpl`,
 `required`, `toYaml` and `fromYaml` are there. Functions that read the host or are not
 deterministic (`env`, `now`, `randAlpha`, `genPrivateKey`, ...) fail the render, so a package and
 its values always give the same result.

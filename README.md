@@ -161,7 +161,8 @@ A package can also be a `.tgz` with the directory at its root.
 
 Templates use Go `text/template` with the [Sprig](https://masterminds.github.io/sprig/) functions,
 plus `include`, `tpl`, `required`, `toYaml` and `fromYaml`. The data is `.Values`,
-`.Release.Name`, `.Release.Revision`, `.Package.Name`, `.Package.Version` and `.Files`. Rendering is
+`.Release.Name`, `.Release.Revision`, `.Package.Name`, `.Package.Version`, `.Files` and
+`.Host.ReleaseSubnets` (the range of the host's release networks, see USAGE.md). Rendering is
 deterministic: functions that read the host or return different results on each run are removed
 (`env`, `expandenv`, `getHostByName`, `now`, `date*`, `rand*`, `uuidv4`, `shuffle`, `gen*`,
 `encryptAES`, `bcrypt`, `htpasswd`), and `keys`/`values` return sorted results. `--strict` rejects
