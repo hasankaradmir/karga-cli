@@ -282,7 +282,8 @@ service:
 
 Values the schema marks `"writeOnly": true` (passwords, tokens) are used to render but stored and
 shown as `<redacted>`; `--reuse-values` cannot bring them back, so pass them again on each upgrade
-(a values file kept outside git works well).
+(a values file kept outside git works well). An upgrade that misses some names them all and stops
+with exit code 2.
 
 ## 5. Upgrade safely
 
