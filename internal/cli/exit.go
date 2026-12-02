@@ -107,33 +107,39 @@ func Hint(err error) string {
 // commands (gateway, get, ...) given an unknown one fails: cobra would show its help and exit 0.
 func markUsageErrors(root *cobra.Command) {
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	var walk func(*cobra.Command)
-	walk = func(c *cobra.Command) {
-		if c.HasSubCommands() && !c.Runnable() {
-			c.Args = func(cmd *cobra.Command, args []string) error {
-				if len(args) == 0 {
-					return nil
-				}
-				msg := fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath())
-				cmd.SuggestionsMinimumDistance = cmp.Or(cmd.SuggestionsMinimumDistance, 2) // cobra's default
-				if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
-					msg += "; did you mean " + strings.Join(s, " or ") + "?"
-				}
-				return usageError{errors.New(msg)}
+	markCommand(root)
+}
+
+// markCommand makes c and its subcommands report wrong arguments as usage errors; a command that
+// only groups others refuses an unknown one and prints its help without one.
+func markCommand(c *cobra.Command) {
+	if c.HasSubCommands() && !c.Runnable() {
+		c.Args = unknownSubcommand
+		c.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
+	}
+	if args := c.Args; args != nil {
+		c.Args = func(cmd *cobra.Command, a []string) error {
+			if err := args(cmd, a); err != nil {
+				return usageError{err}
 			}
-			c.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
-		}
-		if args := c.Args; args != nil {
-			c.Args = func(cmd *cobra.Command, a []string) error {
-				if err := args(cmd, a); err != nil {
-					return usageError{err}
-				}
-				return nil
-			}
-		}
-		for _, sub := range c.Commands() {
-			walk(sub)
+			return nil
 		}
 	}
-	walk(root)
+	for _, sub := range c.Commands() {
+		markCommand(sub)
+	}
+}
+
+// unknownSubcommand refuses an argument of a command that only groups others, suggesting the
+// subcommands it may mean.
+func unknownSubcommand(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	msg := fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath())
+	cmd.SuggestionsMinimumDistance = cmp.Or(cmd.SuggestionsMinimumDistance, 2) // cobra's default
+	if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
+		msg += "; did you mean " + strings.Join(s, " or ") + "?"
+	}
+	return usageError{errors.New(msg)}
 }

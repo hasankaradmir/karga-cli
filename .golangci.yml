@@ -4,7 +4,18 @@ linters:
   enable:
     - exhaustive
     - depguard
+    # Complexity stays where tour 16 left it: a function above these is split, not excused.
+    - gocognit
+    - nestif
+    - funlen
   settings:
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 6
+    funlen:
+      lines: 60
+      statements: 40
     exhaustive:
       default-signifies-exhaustive: true # a default is a decision, not a gap
     depguard:
@@ -27,6 +38,13 @@ linters:
               desc: output knows no command
             - pkg: github.com/hasankaradmir/karga-cli/internal/cli
               desc: the commands build on output
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - gocognit
+          - nestif
+          - funlen
 
 formatters:
   enable:

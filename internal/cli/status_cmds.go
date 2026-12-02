@@ -31,63 +31,85 @@ func newStatusCmd(a *app) *cobra.Command {
 		Short: "Compare a release's desired state with the runtime",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			switch {
-			case watch && interval <= 0:
-				return usageError{fmt.Errorf("--interval must be positive, got %s", interval)}
-			case !watch && cmd.Flags().Changed("count"):
-				return usageError{errors.New("--count needs --watch")}
+			if err := validateStatusFlags(cmd, watch, interval); err != nil {
+				return err
 			}
-			s := a.backend()
 			if !watch {
-				rep, err := a.printStatus(cmd.Context(), s, args[0])
-				if err == nil && !rep.Healthy() {
-					return &ExitCodeError{Code: ExitUnhealthy} // the report says why
-				}
-				return err
+				return a.statusOnce(cmd.Context(), a.backend(), args[0])
 			}
-			tty := output.IsTerminal(a.stdout)
-			var last *api.StatusReport // what the watch ends on decides its exit code, as for status
-			end := func() error {
-				if last != nil && !last.Healthy() {
-					return &ExitCodeError{Code: ExitUnhealthy}
-				}
-				return nil
-			}
-			err := poll(cmd.Context(), interval, func(n int) (bool, error) {
-				if a.out().Structured() { // one document per refresh
-					rep, err := s.Status(cmd.Context(), api.ReleaseRequest{Name: args[0]})
-					if err != nil {
-						return false, err
-					}
-					if err := a.out().WriteStreamed(rep); err != nil {
-						return false, err
-					}
-					last = rep
-				} else {
-					if tty {
-						_, _ = io.WriteString(a.stdout, "\x1b[H\x1b[2J") // clear and redraw
-					} else if n > 1 {
-						_, _ = io.WriteString(a.stdout, "\n")
-					}
-					_, _ = fmt.Fprintf(a.stdout, "Every %s: karga status %s    %s\n\n", interval, args[0], time.Now().Format("15:04:05"))
-					rep, err := a.printStatus(cmd.Context(), s, args[0])
-					if err != nil {
-						return false, err
-					}
-					last = rep
-				}
-				return count > 0 && n >= count, nil
-			})
-			if err != nil {
-				return err
-			}
-			return end()
+			return a.watchStatus(cmd.Context(), a.backend(), args[0], interval, count)
 		},
 	}
 	cmd.Flags().BoolVarP(&watch, "watch", "w", false, "refresh until interrupted")
 	cmd.Flags().DurationVar(&interval, "interval", 2*time.Second, "time between refreshes with --watch")
 	cmd.Flags().IntVar(&count, "count", 0, "with --watch, stop after this many refreshes (0: until interrupted); exit 6 if the last one is unhealthy")
 	return cmd
+}
+
+// validateStatusFlags refuses a watch interval that is not positive, and --count without --watch.
+func validateStatusFlags(cmd *cobra.Command, watch bool, interval time.Duration) error {
+	switch {
+	case watch && interval <= 0:
+		return usageError{fmt.Errorf("--interval must be positive, got %s", interval)}
+	case !watch && cmd.Flags().Changed("count"):
+		return usageError{errors.New("--count needs --watch")}
+	}
+	return nil
+}
+
+// statusOnce prints release name's status once; an unhealthy release exits 6.
+func (a *app) statusOnce(ctx context.Context, s api.Backend, name string) error {
+	rep, err := a.printStatus(ctx, s, name)
+	if err != nil {
+		return err
+	}
+	return unhealthyExit(rep)
+}
+
+// watchStatus prints release name's status every interval, count times (0: until interrupted);
+// what the watch ends on decides its exit code, as for status.
+func (a *app) watchStatus(ctx context.Context, s api.Backend, name string, interval time.Duration, count int) error {
+	tty := output.IsTerminal(a.stdout)
+	var last *api.StatusReport
+	err := poll(ctx, interval, func(n int) (bool, error) {
+		rep, err := a.statusTick(ctx, s, name, interval, n, tty)
+		if err != nil {
+			return false, err
+		}
+		last = rep
+		return count > 0 && n >= count, nil
+	})
+	if err != nil {
+		return err
+	}
+	return unhealthyExit(last)
+}
+
+// statusTick is refresh n of a watch: one document per refresh for programs; for people the
+// screen cleared and redrawn (tty), or the refreshes one after another.
+func (a *app) statusTick(ctx context.Context, s api.Backend, name string, interval time.Duration, n int, tty bool) (*api.StatusReport, error) {
+	if a.out().Structured() {
+		rep, err := s.Status(ctx, api.ReleaseRequest{Name: name})
+		if err != nil {
+			return nil, err
+		}
+		return rep, a.out().WriteStreamed(rep)
+	}
+	if tty {
+		_, _ = io.WriteString(a.stdout, "\x1b[H\x1b[2J") // clear and redraw
+	} else if n > 1 {
+		_, _ = io.WriteString(a.stdout, "\n")
+	}
+	_, _ = fmt.Fprintf(a.stdout, "Every %s: karga status %s    %s\n\n", interval, name, time.Now().Format("15:04:05"))
+	return a.printStatus(ctx, s, name)
+}
+
+// unhealthyExit is exit 6 for an unhealthy release (the report says why); nil for none.
+func unhealthyExit(rep *api.StatusReport) error {
+	if rep != nil && !rep.Healthy() {
+		return &ExitCodeError{Code: ExitUnhealthy}
+	}
+	return nil
 }
 
 func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api.StatusReport, error) {
@@ -102,37 +124,54 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 	_, _ = fmt.Fprintf(a.stdout, "Release:  %s\nStatus:   %s\nRevision: %d\nPackage:  %s %s\nUpdated:  %s\n",
 		r.Name, a.out().Paint(string(r.Status)), r.CurrentRevision, r.PackageName, r.PackageVersion, when(r.UpdatedAt))
 	if rc := rep.Reconcile; rc != nil {
-		line := "never needed"
-		if !rc.Last.IsZero() {
-			line = when(rc.Last) + ", " + string(rc.Status)
-			if rc.Error != "" {
-				line += ": " + output.Printable(rc.Error)
-			}
-		}
-		if r.Paused {
-			line = "paused (karga resume " + r.Name + ")"
-		}
-		_, _ = fmt.Fprintf(a.stdout, "Repaired: %s\n", line)
+		_, _ = fmt.Fprintf(a.stdout, "Repaired: %s\n", repairedLine(r.Name, r.Paused, rc))
 	}
 	_, _ = fmt.Fprintln(a.stdout)
 	var rows [][]string
 	for _, x := range rep.Resources {
-		health := string(x.Health)
-		if x.Backend != "" {
-			health = "-> " + x.Backend
-		}
-		if x.OOMKilled {
-			health = strings.TrimPrefix(health+", "+oomKilled, ", ")
-		}
-		restarts := ""
-		if x.Kind == resource.KindWorkload || x.Kind == api.KindProxy {
-			restarts = strconv.Itoa(x.Restarts)
-		}
-		rows = append(rows, []string{string(x.Kind), x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health})
+		rows = append(rows, statusRow(x))
 	}
 	if err := a.out().Table("KIND\tNAME\tRUNTIME NAME\tREVISION\tDESIRED\tACTUAL\tRESTARTS\tHEALTH/BACKEND", rows); err != nil {
 		return nil, err
 	}
+	a.printStatusFooter(rep)
+	return rep, nil
+}
+
+// repairedLine says when release name was last repaired and how, or that it is paused.
+func repairedLine(name string, paused bool, rc *api.ReconcileStatus) string {
+	if paused {
+		return "paused (karga resume " + name + ")"
+	}
+	if rc.Last.IsZero() {
+		return "never needed"
+	}
+	line := when(rc.Last) + ", " + string(rc.Status)
+	if rc.Error != "" {
+		line += ": " + output.Printable(rc.Error)
+	}
+	return line
+}
+
+// statusRow is a resource's row of the status table; restarts only for workloads and proxies.
+func statusRow(x api.ResourceStatus) []string {
+	health := string(x.Health)
+	if x.Backend != "" {
+		health = "-> " + x.Backend
+	}
+	if x.OOMKilled {
+		health = strings.TrimPrefix(health+", "+oomKilled, ", ")
+	}
+	restarts := ""
+	if x.Kind == resource.KindWorkload || x.Kind == api.KindProxy {
+		restarts = strconv.Itoa(x.Restarts)
+	}
+	return []string{string(x.Kind), x.Name, x.RuntimeName, strconv.Itoa(x.Revision), string(x.Desired), string(x.Actual), restarts, health}
+}
+
+// printStatusFooter adds what the table does not show: untracked objects, an operation still
+// marked running, and what karga-agent gave up repairing.
+func (a *app) printStatusFooter(rep *api.StatusReport) {
 	if len(rep.Orphans) > 0 {
 		_, _ = fmt.Fprintf(a.stdout, "\nNot tracked by karga: %s\n", strings.Join(rep.Orphans, ", "))
 	}
@@ -140,12 +179,11 @@ func (a *app) printStatus(ctx context.Context, s api.Backend, name string) (*api
 		_, _ = fmt.Fprintf(a.stdout, "\nWARNING: operation still marked running: %s\n", rep.Interrupted)
 	}
 	if rc := rep.Reconcile; rc != nil && len(rc.GaveUp) > 0 {
-		_, _ = fmt.Fprintf(a.stdout, "\nkarga-agent gave up repairing (karga reconcile %s retries):\n", r.Name)
+		_, _ = fmt.Fprintf(a.stdout, "\nkarga-agent gave up repairing (karga reconcile %s retries):\n", rep.Release.Name)
 		for _, what := range slices.Sorted(maps.Keys(rc.GaveUp)) {
 			_, _ = fmt.Fprintf(a.stdout, "  %s: %s\n", what, rc.GaveUp[what])
 		}
 	}
-	return rep, nil
 }
 
 func newReconcileCmds(a *app) []*cobra.Command {
@@ -177,21 +215,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 				}
 				return &ExitCodeError{Code: ExitFailure}
 			}
-			switch {
-			case res.Skipped != "":
-				_, err = fmt.Fprintf(a.stdout, "Release %q not reconciled: %s\n", res.Release, res.Skipped)
-			case len(res.Actions) == 0:
-				_, err = fmt.Fprintf(a.stdout, "Release %q runs as its revision; nothing to repair.\n", res.Release)
-			default:
-				_, err = fmt.Fprintf(a.stdout, "Release %q repaired:\n", res.Release)
-				for _, st := range res.Actions {
-					line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
-					if st.Error != "" {
-						line += " (" + output.Printable(st.Error) + ")"
-					}
-					_, _ = fmt.Fprintln(a.stdout, line)
-				}
-			}
+			err = a.printReconcile(res)
 			if err == nil && failed {
 				err = &ExitCodeError{Code: ExitFailure}
 			}
@@ -200,6 +224,27 @@ func newReconcileCmd(a *app) *cobra.Command {
 	}
 	reconcile.Flags().BoolVar(&emptyVolumes, "empty-volumes", false, "create the release's Volumes missing in Docker, empty")
 	return reconcile
+}
+
+// printReconcile says what a reconcile did: skipped and why, nothing to repair, or each repair.
+func (a *app) printReconcile(res *api.ReconcileResult) error {
+	switch {
+	case res.Skipped != "":
+		_, err := fmt.Fprintf(a.stdout, "Release %q not reconciled: %s\n", res.Release, res.Skipped)
+		return err
+	case len(res.Actions) == 0:
+		_, err := fmt.Fprintf(a.stdout, "Release %q runs as its revision; nothing to repair.\n", res.Release)
+		return err
+	}
+	_, err := fmt.Fprintf(a.stdout, "Release %q repaired:\n", res.Release)
+	for _, st := range res.Actions {
+		line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
+		if st.Error != "" {
+			line += " (" + output.Printable(st.Error) + ")"
+		}
+		_, _ = fmt.Fprintln(a.stdout, line)
+	}
+	return err
 }
 
 // newPauseCmd makes pause (paused) or resume.
@@ -241,19 +286,8 @@ func newEventsCmd(a *app) *cobra.Command {
 				return err
 			}
 			slices.Reverse(ops) // oldest first, so a followed stream continues below
-			switch {
-			case a.out().Structured() && !follow:
-				return a.out().Write(ops)
-			case a.out().Structured():
-				for _, op := range ops {
-					if err := a.out().WriteStreamed(op); err != nil {
-						return err
-					}
-				}
-			default:
-				if err := a.out().Table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops)); err != nil {
-					return err
-				}
+			if err := a.printEvents(ops, follow); err != nil {
+				return err
 			}
 			if !follow {
 				return nil
@@ -264,6 +298,23 @@ func newEventsCmd(a *app) *cobra.Command {
 	events.Flags().IntVarP(&limit, "limit", "n", 20, "how many of the newest events (logs counts lines with --tail)")
 	events.Flags().BoolVarP(&follow, "follow", "f", false, "keep printing new events, and each running one again when it ends")
 	return events
+}
+
+// printEvents prints ops: one document, or one per operation when followed, for programs; a table
+// for people.
+func (a *app) printEvents(ops []api.Operation, follow bool) error {
+	switch {
+	case a.out().Structured() && !follow:
+		return a.out().Write(ops)
+	case a.out().Structured():
+		for _, op := range ops {
+			if err := a.out().WriteStreamed(op); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return a.out().Table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops))
 }
 
 // followEvents prints what karga-agent's event stream sends after the operations shown (ops):

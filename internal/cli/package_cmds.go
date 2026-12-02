@@ -88,45 +88,59 @@ func newTemplateCmd(a *app) *cobra.Command {
 			if revision < 1 {
 				return usageError{fmt.Errorf("invalid --revision %d: revisions start at 1", revision)}
 			}
-			p, err := packages.Load(args[1])
+			m, docs, err := renderTemplate(args[0], args[1], vals, revision, showSecrets)
 			if err != nil {
 				return err
 			}
-			opts := vals.options(args[0])
-			opts.Revision = revision
-			m, err := packages.Render(p, opts)
-			if err != nil {
-				return err
-			}
-			docs := m.Documents
-			if !showSecrets {
-				if docs, err = m.RedactedDocuments(); err != nil {
-					return err
-				}
-			}
-			if a.out().Structured() {
-				out := make([]map[string]any, len(docs))
-				for i, d := range docs {
-					var doc map[string]any
-					if err := yaml.Unmarshal([]byte(d.Content), &doc); err != nil {
-						return fmt.Errorf("templates/%s: %w", d.Source, err)
-					}
-					out[i] = map[string]any{"source": "templates/" + d.Source, "resource": doc}
-				}
-				return a.out().Write(out)
-			}
-			for _, d := range docs {
-				if _, err := fmt.Fprintf(a.stdout, "---\n# Source: %s/templates/%s\n%s\n", m.Package.Name, d.Source, d.Content); err != nil {
-					return err
-				}
-			}
-			return nil
+			return a.printTemplate(m.Package.Name, docs)
 		},
 	}
 	addValueFlags(cmd, &vals)
 	cmd.Flags().IntVar(&revision, "revision", 1, "the revision number templates see as .Release.Revision")
 	cmd.Flags().BoolVar(&showSecrets, "show-secrets", false, "print secret values (Secret resources and writeOnly values) instead of <redacted>")
 	return cmd
+}
+
+// renderTemplate renders package pkg as revision of release rel, its secrets redacted unless
+// showSecrets.
+func renderTemplate(rel, pkg string, vals valueOpts, revision int, showSecrets bool) (*packages.Manifest, []packages.Document, error) {
+	p, err := packages.Load(pkg)
+	if err != nil {
+		return nil, nil, err
+	}
+	opts := vals.options(rel)
+	opts.Revision = revision
+	m, err := packages.Render(p, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+	if showSecrets {
+		return m, m.Documents, nil
+	}
+	docs, err := m.RedactedDocuments()
+	return m, docs, err
+}
+
+// printTemplate prints the rendered documents of package pkgName: for programs, each with its
+// source; for people, as a YAML stream with a source comment each.
+func (a *app) printTemplate(pkgName string, docs []packages.Document) error {
+	if a.out().Structured() {
+		out := make([]map[string]any, len(docs))
+		for i, d := range docs {
+			var doc map[string]any
+			if err := yaml.Unmarshal([]byte(d.Content), &doc); err != nil {
+				return fmt.Errorf("templates/%s: %w", d.Source, err)
+			}
+			out[i] = map[string]any{"source": "templates/" + d.Source, "resource": doc}
+		}
+		return a.out().Write(out)
+	}
+	for _, d := range docs {
+		if _, err := fmt.Fprintf(a.stdout, "---\n# Source: %s/templates/%s\n%s\n", pkgName, d.Source, d.Content); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type lintResult struct {
@@ -142,33 +156,9 @@ func newLintCmd(a *app) *cobra.Command {
 		Short: "Check that packages are valid and render",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			results := make([]lintResult, 0, len(args))
-			failed := 0
-			for _, path := range args {
-				issues, warnings := packages.Lint(path, vals.options(""))
-				if issues == nil {
-					issues = []string{}
-				}
-				if len(issues) > 0 {
-					failed++
-				}
-				results = append(results, lintResult{Path: path, Errors: issues, Warnings: warnings})
-			}
-			if a.out().Structured() {
-				if err := a.out().Write(results); err != nil {
-					return err
-				}
-			} else {
-				for _, r := range results {
-					_, _ = fmt.Fprintf(a.stdout, "==> Linting %s\n", r.Path)
-					for _, e := range r.Errors {
-						_, _ = fmt.Fprintf(a.stdout, "[ERROR] %s\n", e)
-					}
-					for _, w := range r.Warnings {
-						_, _ = fmt.Fprintf(a.stdout, "[WARNING] %s\n", w)
-					}
-				}
-				_, _ = fmt.Fprintf(a.stdout, "\n%d package(s) linted, %d failed\n", len(results), failed)
+			results, failed := lintAll(args, vals)
+			if err := a.out().Show(results, func() error { a.printLint(results, failed); return nil }); err != nil {
+				return err
 			}
 			if failed > 0 {
 				return &ExitCodeError{Code: ExitFailure} // the report says which and why
@@ -178,6 +168,36 @@ func newLintCmd(a *app) *cobra.Command {
 	}
 	addValueFlags(cmd, &vals)
 	return cmd
+}
+
+// lintAll lints each package of paths, and counts those with errors.
+func lintAll(paths []string, vals valueOpts) (results []lintResult, failed int) {
+	results = make([]lintResult, 0, len(paths))
+	for _, path := range paths {
+		issues, warnings := packages.Lint(path, vals.options(""))
+		if issues == nil {
+			issues = []string{}
+		}
+		if len(issues) > 0 {
+			failed++
+		}
+		results = append(results, lintResult{Path: path, Errors: issues, Warnings: warnings})
+	}
+	return results, failed
+}
+
+// printLint reports lint results for people: each package's errors and warnings, then a count.
+func (a *app) printLint(results []lintResult, failed int) {
+	for _, r := range results {
+		_, _ = fmt.Fprintf(a.stdout, "==> Linting %s\n", r.Path)
+		for _, e := range r.Errors {
+			_, _ = fmt.Fprintf(a.stdout, "[ERROR] %s\n", e)
+		}
+		for _, w := range r.Warnings {
+			_, _ = fmt.Fprintf(a.stdout, "[WARNING] %s\n", w)
+		}
+	}
+	_, _ = fmt.Fprintf(a.stdout, "\n%d package(s) linted, %d failed\n", len(results), failed)
 }
 
 func newShowCmd(a *app) *cobra.Command {

@@ -65,33 +65,10 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 			return err
 		}
 	}
-	switch {
-	case res.DryRun && verbose:
-		return output.Plan(a.stdout, res.Plan, res.Release, res.From, res.Revision)
-	case res.DryRun:
-		return output.PlanSummary(a.stdout, res.Plan, res.Release, res.From, res.Revision)
-	case res.NoOp && verb == "upgraded":
-		_, err := fmt.Fprintf(a.stdout, "Release %q has no changes: it runs this package and these values (revision %d stays; --force makes a new one).\n", res.Release, res.Revision)
-		return err
-	case res.NoOp:
-		_, err := fmt.Fprintf(a.stdout, "Release %q is already installed with the same package and values (revision %d).\n", res.Release, res.Revision)
+	if done, err := a.printNoChange(verb, res, verbose); done {
 		return err
 	}
-	var changed []string
-	for _, c := range res.Plan.Changes {
-		if c.Action == api.ActionUnchanged {
-			continue
-		}
-		line := fmt.Sprintf("  %s %s %s", c.Action, strings.ToLower(string(c.Kind)), c.Name)
-		if c.Strategy != "" {
-			line += " (" + c.Label() + ")"
-		}
-		if n := c.Notice; n != "" {
-			line += " (" + n + ")"
-		}
-		changed = append(changed, line)
-	}
-	if _, err := fmt.Fprintf(a.stdout, "Release %q %s (revision %d).\n%s\n", res.Release, verb, res.Revision, strings.Join(changed, "\n")); err != nil {
+	if _, err := fmt.Fprintf(a.stdout, "Release %q %s (revision %d).\n%s\n", res.Release, verb, res.Revision, strings.Join(changedLines(res.Plan), "\n")); err != nil {
 		return err
 	}
 	if verbose {
@@ -104,6 +81,43 @@ func (a *app) printResult(verb string, res *api.Result, verbose bool) error {
 		return err
 	}
 	return nil
+}
+
+// printNoChange prints a result that changed nothing: a dry run's plan (verbose: in full), or a
+// no-op install or upgrade; done is false for any other result.
+func (a *app) printNoChange(verb string, res *api.Result, verbose bool) (done bool, err error) {
+	switch {
+	case res.DryRun && verbose:
+		return true, output.Plan(a.stdout, res.Plan, res.Release, res.From, res.Revision)
+	case res.DryRun:
+		return true, output.PlanSummary(a.stdout, res.Plan, res.Release, res.From, res.Revision)
+	case res.NoOp && verb == "upgraded":
+		_, err := fmt.Fprintf(a.stdout, "Release %q has no changes: it runs this package and these values (revision %d stays; --force makes a new one).\n", res.Release, res.Revision)
+		return true, err
+	case res.NoOp:
+		_, err := fmt.Fprintf(a.stdout, "Release %q is already installed with the same package and values (revision %d).\n", res.Release, res.Revision)
+		return true, err
+	}
+	return false, nil
+}
+
+// changedLines are the changes of plan, one line each, with their strategy and notice.
+func changedLines(plan api.Plan) []string {
+	var changed []string
+	for _, c := range plan.Changes {
+		if c.Action == api.ActionUnchanged {
+			continue
+		}
+		line := fmt.Sprintf("  %s %s %s", c.Action, strings.ToLower(string(c.Kind)), c.Name)
+		if c.Strategy != "" {
+			line += " (" + c.Label() + ")"
+		}
+		if n := c.Notice; n != "" {
+			line += " (" + n + ")"
+		}
+		changed = append(changed, line)
+	}
+	return changed
 }
 
 func newInstallCmd(a *app) *cobra.Command {
