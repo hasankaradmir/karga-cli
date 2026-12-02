@@ -12,7 +12,7 @@ The karga CLI before its first release: the client of karga-agent.
 - **Releases:** `install`, `upgrade`, `rollback`, `uninstall`, with plans (`--dry-run`,
   `--verbose`, which lists unchanged resources on one line), confirmations and progress; `history`, `list`, `status` (`--watch`), `diff`,
   `get`, `events`, `logs`, `exec`, `reconcile`, `pause` and `resume`.
-- **The host gateway:** `gateway status`, `get`, `diff`, `apply`, `edit`, `history`, `rollback`
+- **The gateway:** `gateway status`, `get`, `diff`, `apply`, `edit`, `history`, `rollback`
   and `listener list`.
 - **Volumes:** `volume backup`, `restore` and `undo-restore`.
 - **Output:** tables with colored states, JSON and YAML (`-o`); exit codes scripts may rely on

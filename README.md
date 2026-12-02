@@ -113,7 +113,7 @@ logs). The state lives in karga-agent's `KARGA_HOME` (`/var/lib/karga` for the s
 | `get values\|manifest\|notes <release> [revision]` | Stored values (`--all` merges defaults), rendered resources, or the package's notes |
 | `exec <release> <workload> [-it] [-- cmd]` | Run a command in a workload (default: an interactive `sh`); exits with its code |
 | `logs <release> [workload...]` | Container logs (`--tail`, `-f`); `--proxy` for the release proxy, `--gateway` for the gateway |
-| `gateway status` | Health, version, image and listen addresses of the host gateway, and what it serves |
+| `gateway status` | Health, version, image and listen addresses of the gateway, and what it serves |
 | `gateway get [--revision N]\|diff -f\|apply -f` | The gateway settings as a document you keep (kind `Gateway`): print (the one in force, or revision N), compare, apply as a new revision (a failed apply keeps the one in force) |
 | `gateway edit` | Edit the settings in force in your editor; problems reopen it; applies a revision |
 | `gateway history\|rollback [rev]` | The revisions applied (the last 10), and applying an earlier one again |
@@ -213,7 +213,7 @@ spec:
 ```
 
 **Service**: a stable name for one workload inside the release, served by the release proxy, and
-optionally exposed on the host gateway's listeners.
+optionally exposed on the gateway's listeners.
 
 ```yaml
 kind: Service
@@ -264,7 +264,7 @@ Before any change karga pulls every image it needs, so a bad tag fails without t
   when the workload mounts volumes read-only and has a healthcheck; otherwise the plan falls back to
   recreate and says why.
 
-Traffic goes through karga's Envoys: a release proxy per release with Services, and the host
+Traffic goes through karga's Envoys: a release proxy per release with Services, and the
 gateway. How they route, switch a replace without losing requests, serve TLS and what they cost is
 in karga-agent's [README](https://github.com/hasankaradmir/karga-agent#traffic-through-kargas-envoys).
 
