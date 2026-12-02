@@ -41,44 +41,51 @@ func newGatewayStatusCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.out().Structured() {
-				if routes == nil { // inside an object: write only turns a top-level list into []
-					routes = []api.Exposed{}
-				}
-				return a.out().Write(map[string]any{"gateway": health, "routes": routes})
+			if routes == nil && a.out().Structured() { // inside an object: write only turns a top-level list into []
+				routes = []api.Exposed{}
 			}
-			state := health.Container
-			switch {
-			case health.Container == string(api.ActualMissing):
-				state = "not running (nothing is exposed)"
-			case health.Ready:
-				state += ", ready (Envoy " + health.Version + ")"
-			case health.Error != "":
-				state += ", admin API unreachable: " + output.Printable(health.Error)
-			default:
-				state += ", not ready"
-			}
-			access := "off"
-			if health.AccessLog {
-				access = "on (karga logs --gateway)"
-			}
-			_, _ = fmt.Fprintf(a.stdout, "Gateway:    %s\n", state)
-			if health.Image != "" {
-				_, _ = fmt.Fprintf(a.stdout, "Image:      %s\n", health.Image)
-			}
-			_, _ = fmt.Fprintf(a.stdout, "Listen:     %s\n", strings.Join(health.Listen, ", "))
-			_, _ = fmt.Fprintf(a.stdout, "Access log: %s\n", access)
-			if health.Revision > 0 {
-				_, _ = fmt.Fprintf(a.stdout, "Settings:   revision %d (karga gateway history)\n", health.Revision)
-			}
-			_, _ = fmt.Fprintln(a.stdout)
-			var rows [][]string
-			for _, r := range routes {
-				rows = append(rows, []string{r.Listener, r.Route, r.Release, r.Service, r.Upstream})
-			}
-			return a.out().Table("LISTENER\tROUTE\tRELEASE\tSERVICE\tUPSTREAM", rows)
+			return a.out().Show(map[string]any{"gateway": health, "routes": routes}, func() error { return a.printGatewayStatus(health, routes) })
 		},
 	}
+}
+
+// printGatewayStatus shows the gateway's health and settings, then the routes it serves.
+func (a *app) printGatewayStatus(health api.GatewayState, routes []api.Exposed) error {
+	access := "off"
+	if health.AccessLog {
+		access = "on (karga logs --gateway)"
+	}
+	_, _ = fmt.Fprintf(a.stdout, "Gateway:    %s\n", gatewayState(health))
+	if health.Image != "" {
+		_, _ = fmt.Fprintf(a.stdout, "Image:      %s\n", health.Image)
+	}
+	_, _ = fmt.Fprintf(a.stdout, "Listen:     %s\n", strings.Join(health.Listen, ", "))
+	_, _ = fmt.Fprintf(a.stdout, "Access log: %s\n", access)
+	if health.Revision > 0 {
+		_, _ = fmt.Fprintf(a.stdout, "Settings:   revision %d (karga gateway history)\n", health.Revision)
+	}
+	_, _ = fmt.Fprintln(a.stdout)
+	var rows [][]string
+	for _, r := range routes {
+		rows = append(rows, []string{r.Listener, r.Route, r.Release, r.Service, r.Upstream})
+	}
+	return a.out().Table("LISTENER\tROUTE\tRELEASE\tSERVICE\tUPSTREAM", rows)
+}
+
+// gatewayState is the gateway's container state, and whether Envoy is ready.
+func gatewayState(health api.GatewayState) string {
+	state := health.Container
+	switch {
+	case health.Container == string(api.ActualMissing):
+		state = "not running (nothing is exposed)"
+	case health.Ready:
+		state += ", ready (Envoy " + health.Version + ")"
+	case health.Error != "":
+		state += ", admin API unreachable: " + output.Printable(health.Error)
+	default:
+		state += ", not ready"
+	}
+	return state
 }
 
 // printGatewayPlan shows what applying a gateway document changes; problems make the command fail

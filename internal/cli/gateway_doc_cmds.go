@@ -240,13 +240,7 @@ func (a *app) editLoop(cmd *cobra.Command, path string, orig []byte) (keep bool,
 	s := a.backend()
 	content := orig
 	for {
-		if err := os.WriteFile(path, content, 0o600); err != nil {
-			return false, err
-		}
-		if err := runEditor(cmd, path); err != nil {
-			return false, err
-		}
-		edited, err := os.ReadFile(path)
+		edited, err := editOnce(cmd, path, content)
 		if err != nil {
 			return false, err
 		}
@@ -271,6 +265,17 @@ func (a *app) editLoop(cmd *cobra.Command, path string, orig []byte) (keep bool,
 		}
 		return false, nil
 	}
+}
+
+// editOnce writes content to path, opens it in the editor and returns what the user saved.
+func editOnce(cmd *cobra.Command, path string, content []byte) ([]byte, error) {
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		return nil, err
+	}
+	if err := runEditor(cmd, path); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
 }
 
 // runEditor opens path in $KARGA_EDITOR, $EDITOR or vi, on the terminal.

@@ -151,8 +151,23 @@ func (p Printer) Table(header string, rows [][]string) error {
 			r[i] = Printable(r[i])
 		}
 	}
+	width := columnWidths(all)
+	color := p.Colorful()
+	var b strings.Builder
+	for n, r := range all {
+		for i, c := range r {
+			b.WriteString(p.cell(c, i, len(r), width[i], color && n > 0 && i < len(head) && stateColumns[head[i]]))
+		}
+		b.WriteString("\n")
+	}
+	_, err := io.WriteString(p.W, b.String())
+	return err
+}
+
+// columnWidths is the widest cell of each column of rows, in runes.
+func columnWidths(rows [][]string) []int {
 	var width []int
-	for _, r := range all {
+	for _, r := range rows {
 		for i, c := range r {
 			if i >= len(width) {
 				width = append(width, 0)
@@ -160,23 +175,20 @@ func (p Printer) Table(header string, rows [][]string) error {
 			width[i] = max(width[i], utf8.RuneCountInString(c))
 		}
 	}
-	color := p.Colorful()
-	var b strings.Builder
-	for n, r := range all {
-		for i, c := range r {
-			cell := c
-			if i < len(r)-1 {
-				cell += strings.Repeat(" ", width[i]-utf8.RuneCountInString(c)+2)
-			}
-			if code := StateColor(c); color && n > 0 && code != "" && i < len(head) && stateColumns[head[i]] {
-				cell = code + c + colorReset + cell[len(c):]
-			}
-			b.WriteString(cell)
-		}
-		b.WriteString("\n")
+	return width
+}
+
+// cell is cell c of column i of a row of n cells, padded to width (but the last); colored, when
+// paint is set and c is a state with a color.
+func (Printer) cell(c string, i, n, width int, paint bool) string {
+	cell := c
+	if i < n-1 {
+		cell += strings.Repeat(" ", width-utf8.RuneCountInString(c)+2)
 	}
-	_, err := io.WriteString(p.W, b.String())
-	return err
+	if code := StateColor(c); paint && code != "" {
+		cell = code + c + colorReset + cell[len(c):]
+	}
+	return cell
 }
 
 // Printable shows the control characters of s, text karga-agent sent (an error, an event's

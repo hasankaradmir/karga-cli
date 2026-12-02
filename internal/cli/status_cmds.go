@@ -215,21 +215,7 @@ func newReconcileCmd(a *app) *cobra.Command {
 				}
 				return &ExitCodeError{Code: ExitFailure}
 			}
-			switch {
-			case res.Skipped != "":
-				_, err = fmt.Fprintf(a.stdout, "Release %q not reconciled: %s\n", res.Release, res.Skipped)
-			case len(res.Actions) == 0:
-				_, err = fmt.Fprintf(a.stdout, "Release %q runs as its revision; nothing to repair.\n", res.Release)
-			default:
-				_, err = fmt.Fprintf(a.stdout, "Release %q repaired:\n", res.Release)
-				for _, st := range res.Actions {
-					line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
-					if st.Error != "" {
-						line += " (" + output.Printable(st.Error) + ")"
-					}
-					_, _ = fmt.Fprintln(a.stdout, line)
-				}
-			}
+			err = a.printReconcile(res)
 			if err == nil && failed {
 				err = &ExitCodeError{Code: ExitFailure}
 			}
@@ -238,6 +224,27 @@ func newReconcileCmd(a *app) *cobra.Command {
 	}
 	reconcile.Flags().BoolVar(&emptyVolumes, "empty-volumes", false, "create the release's Volumes missing in Docker, empty")
 	return reconcile
+}
+
+// printReconcile says what a reconcile did: skipped and why, nothing to repair, or each repair.
+func (a *app) printReconcile(res *api.ReconcileResult) error {
+	switch {
+	case res.Skipped != "":
+		_, err := fmt.Fprintf(a.stdout, "Release %q not reconciled: %s\n", res.Release, res.Skipped)
+		return err
+	case len(res.Actions) == 0:
+		_, err := fmt.Fprintf(a.stdout, "Release %q runs as its revision; nothing to repair.\n", res.Release)
+		return err
+	}
+	_, err := fmt.Fprintf(a.stdout, "Release %q repaired:\n", res.Release)
+	for _, st := range res.Actions {
+		line := fmt.Sprintf("  %s %s %s: %s", st.Action, strings.ToLower(string(st.Kind)), st.Name, st.Status)
+		if st.Error != "" {
+			line += " (" + output.Printable(st.Error) + ")"
+		}
+		_, _ = fmt.Fprintln(a.stdout, line)
+	}
+	return err
 }
 
 // newPauseCmd makes pause (paused) or resume.
@@ -279,19 +286,8 @@ func newEventsCmd(a *app) *cobra.Command {
 				return err
 			}
 			slices.Reverse(ops) // oldest first, so a followed stream continues below
-			switch {
-			case a.out().Structured() && !follow:
-				return a.out().Write(ops)
-			case a.out().Structured():
-				for _, op := range ops {
-					if err := a.out().WriteStreamed(op); err != nil {
-						return err
-					}
-				}
-			default:
-				if err := a.out().Table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops)); err != nil {
-					return err
-				}
+			if err := a.printEvents(ops, follow); err != nil {
+				return err
 			}
 			if !follow {
 				return nil
@@ -302,6 +298,23 @@ func newEventsCmd(a *app) *cobra.Command {
 	events.Flags().IntVarP(&limit, "limit", "n", 20, "how many of the newest events (logs counts lines with --tail)")
 	events.Flags().BoolVarP(&follow, "follow", "f", false, "keep printing new events, and each running one again when it ends")
 	return events
+}
+
+// printEvents prints ops: one document, or one per operation when followed, for programs; a table
+// for people.
+func (a *app) printEvents(ops []api.Operation, follow bool) error {
+	switch {
+	case a.out().Structured() && !follow:
+		return a.out().Write(ops)
+	case a.out().Structured():
+		for _, op := range ops {
+			if err := a.out().WriteStreamed(op); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return a.out().Table("TIME\tRELEASE\tOPERATION\tREVISION\tUSER\tSTATUS\tWHAT", eventRows(ops))
 }
 
 // followEvents prints what karga-agent's event stream sends after the operations shown (ops):

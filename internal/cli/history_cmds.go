@@ -216,34 +216,38 @@ func newDiffCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if a.out().Structured() {
-				return a.out().Write(d)
-			}
-			var b strings.Builder
-			fmt.Fprintf(&b, "Release %s: revision %d -> %d\n", d.Release, d.From, d.To)
-			fields := func(fs []api.FieldChange, indent string) {
-				for _, f := range fs {
-					output.WriteField(&b, indent, f)
-				}
-			}
-			if len(d.Package) > 0 {
-				b.WriteString("\nPackage:\n")
-				fields(d.Package, "  ")
-			}
-			if len(d.Values) > 0 {
-				b.WriteString("\nValues:\n")
-				fields(d.Values, "  ")
-			}
-			b.WriteString("\nResources:\n")
-			if len(d.Resources) == 0 {
-				b.WriteString("  no differences\n")
-			}
-			for _, r := range d.Resources {
-				fmt.Fprintf(&b, "  %s %s %s\n", output.ActionSymbol[r.Action], strings.ToUpper(string(r.Kind)), r.Name)
-				fields(r.Fields, "      ")
-			}
-			_, err = io.WriteString(a.stdout, b.String())
-			return err
+			return a.out().Show(d, func() error {
+				_, err := io.WriteString(a.stdout, diffText(d))
+				return err
+			})
 		},
 	}
+}
+
+// diffText shows how two revisions differ: package, values, then resources, field by field.
+func diffText(d *api.RevisionDiff) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Release %s: revision %d -> %d\n", d.Release, d.From, d.To)
+	fields := func(fs []api.FieldChange, indent string) {
+		for _, f := range fs {
+			output.WriteField(&b, indent, f)
+		}
+	}
+	if len(d.Package) > 0 {
+		b.WriteString("\nPackage:\n")
+		fields(d.Package, "  ")
+	}
+	if len(d.Values) > 0 {
+		b.WriteString("\nValues:\n")
+		fields(d.Values, "  ")
+	}
+	b.WriteString("\nResources:\n")
+	if len(d.Resources) == 0 {
+		b.WriteString("  no differences\n")
+	}
+	for _, r := range d.Resources {
+		fmt.Fprintf(&b, "  %s %s %s\n", output.ActionSymbol[r.Action], strings.ToUpper(string(r.Kind)), r.Name)
+		fields(r.Fields, "      ")
+	}
+	return b.String()
 }

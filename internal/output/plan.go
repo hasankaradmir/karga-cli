@@ -82,23 +82,7 @@ func Plan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 			same = append(same, strings.ToUpper(string(c.Kind))+" "+c.Name)
 			continue
 		}
-		if c.Strategy != "" {
-			fmt.Fprintf(&b, "\n  %s %s (%s)\n", strings.ToUpper(string(c.Kind)), c.Name, c.Label())
-		} else {
-			fmt.Fprintf(&b, "\n  %s %s\n", strings.ToUpper(string(c.Kind)), c.Name)
-		}
-		switch c.Action {
-		case api.ActionUpdate:
-			for _, f := range c.Fields {
-				WriteField(&b, "    ", f)
-			}
-		default:
-			if n := c.Notice; n != "" {
-				fmt.Fprintf(&b, "    %s (%s)\n", c.Action, n)
-			} else {
-				fmt.Fprintf(&b, "    %s\n", c.Action)
-			}
-		}
+		writeChange(&b, c)
 	}
 	if len(same) > 0 {
 		fmt.Fprintf(&b, "\n  Unchanged: %s\n", strings.Join(same, ", "))
@@ -108,6 +92,27 @@ func Plan(w io.Writer, p api.Plan, releaseName string, from, to int) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// writeChange writes a change of a plan: what it changes, then its fields, or its action.
+func writeChange(b *strings.Builder, c api.Change) {
+	if c.Strategy != "" {
+		fmt.Fprintf(b, "\n  %s %s (%s)\n", strings.ToUpper(string(c.Kind)), c.Name, c.Label())
+	} else {
+		fmt.Fprintf(b, "\n  %s %s\n", strings.ToUpper(string(c.Kind)), c.Name)
+	}
+	switch c.Action {
+	case api.ActionUpdate:
+		for _, f := range c.Fields {
+			WriteField(b, "    ", f)
+		}
+	default:
+		if n := c.Notice; n != "" {
+			fmt.Fprintf(b, "    %s (%s)\n", c.Action, n)
+		} else {
+			fmt.Fprintf(b, "    %s\n", c.Action)
+		}
+	}
 }
 
 // WriteField writes one changed field: "path: (added) -> new", "path: old -> new",
