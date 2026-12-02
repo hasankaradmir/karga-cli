@@ -429,7 +429,7 @@ A workload publishes nothing. Two things make it reachable:
   A Service name resolves only on its release's networks: two releases can both have a Service
   `web` on port 80 without seeing each other. One release proxy serves all Services of a release, so
   a port number belongs to one Service of the release.
-- An **exposure** puts a Service port on a listener of the host gateway. Listeners belong to the
+- An **exposure** puts a Service port on a listener of the gateway. Listeners belong to the
   host's administrator, not to packages.
 
 ### Listeners and listen addresses (the administrator)
